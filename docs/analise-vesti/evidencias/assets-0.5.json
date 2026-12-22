@@ -1,0 +1,194 @@
+[
+  {
+    "file": "src/assets/vesti_avatar_01_feminino.glb",
+    "bytes": 10548964,
+    "meshes": 128,
+    "triangles_all_variants": 223630,
+    "morphTargets": 0,
+    "animations": [],
+    "images": 8,
+    "triangles_by_variant": {
+      "accessory:backpack": 592,
+      "body:base": 19902,
+      "head:original": 1612,
+      "head:scalp": 1612,
+      "footwear:boots": 21471,
+      "accessory:cap": 1200,
+      "extension:chino": 2572,
+      "bottom:chino": 15636,
+      "bottom:jeans": 20060,
+      "top:tee": 18668,
+      "accessory:glasses": 2756,
+      "hair:buzz": 3456,
+      "hair:long": 16680,
+      "hair:pony": 7464,
+      "hair:quiff": 3456,
+      "hair:short": 3456,
+      "hair:wavy": 3456,
+      "top:hoodie": 20140,
+      "extension:jeans": 2572,
+      "accessory:necklace": 448,
+      "top:polo": 17888,
+      "footwear:runner": 11421,
+      "bottom:shorts": 13459,
+      "footwear:casual": 11301,
+      "accessory:watch": 2352
+    },
+    "textures": [
+      {
+        "name": "normal",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 264450,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "skin",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 232408,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "diffuse",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 213553,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "scalp",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 278151,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "denim",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 815634,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "cotton",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 330827,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "leather",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 284633,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "sole",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 179103,
+        "rgba_bytes_uncompressed": 16777216
+      }
+    ],
+    "rgba_bytes_uncompressed": 134217728,
+    "default_visible_triangles": 90795
+  },
+  {
+    "file": "src/assets/vesti_avatar_01.glb",
+    "bytes": 10548504,
+    "meshes": 128,
+    "triangles_all_variants": 223630,
+    "morphTargets": 0,
+    "animations": [],
+    "images": 8,
+    "triangles_by_variant": {
+      "accessory:backpack": 592,
+      "body:base": 19902,
+      "head:original": 1612,
+      "head:scalp": 1612,
+      "footwear:boots": 21471,
+      "accessory:cap": 1200,
+      "extension:chino": 2572,
+      "bottom:chino": 15636,
+      "bottom:jeans": 20060,
+      "top:tee": 18668,
+      "accessory:glasses": 2756,
+      "hair:buzz": 3456,
+      "hair:long": 16680,
+      "hair:pony": 7464,
+      "hair:quiff": 3456,
+      "hair:short": 3456,
+      "hair:wavy": 3456,
+      "top:hoodie": 20140,
+      "extension:jeans": 2572,
+      "accessory:necklace": 448,
+      "top:polo": 17888,
+      "footwear:runner": 11421,
+      "bottom:shorts": 13459,
+      "footwear:casual": 11301,
+      "accessory:watch": 2352
+    },
+    "textures": [
+      {
+        "name": "normal",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 264450,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "skin",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 232408,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "diffuse",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 213553,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "scalp",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 278151,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "denim",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 815634,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "cotton",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 330827,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "leather",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 284633,
+        "rgba_bytes_uncompressed": 16777216
+      },
+      {
+        "name": "sole",
+        "width": 2048,
+        "height": 2048,
+        "bytes_encoded": 179103,
+        "rgba_bytes_uncompressed": 16777216
+      }
+    ],
+    "rgba_bytes_uncompressed": 134217728,
+    "default_visible_triangles": 81713
+  }
+]
