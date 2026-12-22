@@ -53,7 +53,7 @@ class Collector(HTMLParser):
         if tag=='select':self.select=None
 parser=Collector();parser.feed((ROOT/'index.html').read_text(encoding='utf8'))
 assert not [k for k,v in Counter(parser.ids).items() if v>1]
-assert parser.opts['avatar-choice']=={'vesti','vesti_female'}
+assert parser.opts['avatar-choice']=={'vesti','vesti_female','vesti_studio'}
 assert parser.accessories==catalog['accessory']
 assert 'manual-avatar-options' not in parser.ids
 assert parser.navs==['inicio','provador','armario','looks','agenda','amigos']
@@ -69,6 +69,6 @@ assert not found-set(parser.ids),found-set(parser.ids)
 for filename in ['casual-walker-lod1.glb','hiker-lod1.glb']:
     assert filename not in js
 if shutil.which('node'):
-    for file in ['src/app.js','src/vesti-avatar.js','src/storage.js','src/wardrobe-3d.js','src/avatar-config.js','src/look-snapshot.js','src/cloud-store.js','src/cloud-auth.js','src/cloud-config.js','src/recommendations.js','src/calendar.js','src/calendar-plans.js','src/environment.js','src/idle-motion.js','src/facial-motion.js','src/face-geometry.js','src/face-customization.js','src/face-detail.js','src/face-jaw.js']:
+    for file in ['src/app.js','src/vesti-avatar.js','src/storage.js','src/wardrobe-3d.js','src/avatar-config.js','src/look-snapshot.js','src/cloud-store.js','src/cloud-auth.js','src/cloud-config.js','src/recommendations.js','src/calendar.js','src/calendar-plans.js','src/environment.js','src/idle-motion.js','src/facial-motion.js','src/face-geometry.js','src/face-customization.js','src/face-detail.js','src/face-jaw.js','src/stylized-avatar.js']:
         subprocess.run(['node','--input-type=module','--check'],input=(ROOT/file).read_bytes(),check=True)
 print('OK: apenas dois presets, controles e IDs válidos.')

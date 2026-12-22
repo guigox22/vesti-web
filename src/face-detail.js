@@ -3,8 +3,8 @@
 // UVs, normals, skin weights and *all* existing shape keys are interpolated
 // into every generated vertex; clothing/scalp/neck are never replaced.
 // No overlays or remote models. The original GLB is preserved as fallback.
-import {facePoint,sanitizeFace} from './face-customization.js?v=13';
-import {mouthSeamY,jawOpenDelta} from './face-jaw.js?v=13';
+import {facePoint,sanitizeFace} from './face-customization.js?v=14';
+import {mouthSeamY,jawOpenDelta} from './face-jaw.js?v=14';
 const geometryCache=new WeakMap();
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const colors={original:0x483124,castanho:0x60402a,avela:0x7d6539,verde:0x637b4f,azul:0x6589a0,cinza:0x879394};

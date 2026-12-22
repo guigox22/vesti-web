@@ -1,5 +1,5 @@
-import {faceSliderKeys,faceCustomDelta} from './face-customization.js?v=13';
-import {faceChannels,faceDelta,faceProfiles} from './facial-motion.js?v=13';
+import {faceSliderKeys,faceCustomDelta} from './face-customization.js?v=14';
+import {faceChannels,faceDelta,faceProfiles} from './facial-motion.js?v=14';
 
 // Subdivide only the three existing face/neck meshes to give the scanned
 // texture enough vertices for localized eyelid and lip movement. No new

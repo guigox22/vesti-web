@@ -1,6 +1,14 @@
-# Vesti Web — versão 0.13.0
+# Vesti Web — versão 0.14.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Vesti Studio — teste de direção artística (0.14.0)
+
+- Terceiro personagem selecionável no **Provador → Personagem → Vesti Studio · Estilizado (teste)**. Os dois avatares anteriores e seus looks continuam disponíveis.
+- Modelo 3D original construído com formas procedurais em Three.js, sem assets de jogos, com proporções estilizadas, cores planas, cabelo e roupas modulares. Não precisa baixar outro GLB. A mesma seleção aparece no cenário inicial.
+- Seis penteados, três partes de cima, três partes de baixo, três calçados, cinco acessórios, cores personalizadas, silhueta e altura. O armário usa os mesmos vínculos de representação. O boné esconde o cabelo enquanto estiver equipado. A prévia estática não representa alterações.
+- Inclui respiração, movimentos de cabeça e braços, piscadas e aproximação do rosto. Ajustes finos faciais da versão 0.13.0 continuam nos avatares realistas; ainda não são aplicáveis ao Studio.
+- As configurações do Studio permanecem separadas e os looks guardam a referência específica `vesti-studio-v01`; os looks legados mantêm a referência anterior. A sincronização em nuvem segue dependente de provisionamento. É um protótipo de estilo, não um modelo final de produção nem um personagem de outro jogo.
 
 ## Editor facial (0.13.0)
 

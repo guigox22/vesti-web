@@ -97,3 +97,19 @@ test('save failure and cross-tab conflict never announce a complete snapshot as 
  await assert.rejects(otherStore.save(withCompleteLook(otherStore.state,[],makeSettings(),'Outra aba')),StorageConflict);
  assert.equal(otherStore.state.looks.length,0);store.close();otherStore.close();
 });
+
+test('Studio saves its own revision, outfit and selected preset without altering existing avatars',async()=>{
+ const factory=new IDBFactory();let store=await open(factory);
+ const studio=makeSettings('vesti_studio');
+ await store.save(withAvatarSettings(store.state,{preset:'vesti_studio',customizations:{vesti:defaultCustomization('vesti'),vesti_studio:studio.manual}}));
+ await store.save(withCompleteLook(store.state,[],studio,'Studio'));
+ const saved=structuredClone(store.state.looks[0]);store.close();store=await open(factory);
+ assert.equal(store.state.avatarSettings.preset,'vesti_studio');
+ assert.equal(store.state.avatarSettings.customizations.vesti.hair,'original');
+ assert.equal(store.state.avatarSettings.customizations.vesti_studio.hair,'pony');
+ assert.equal(saved.appearance.modelRevision,'vesti-studio-v01');
+ assert.deepEqual(verifiedAppearance(store.state.looks[0]),saved.appearance);
+ assert.equal(verifiedAppearance({...saved,appearance:{...saved.appearance,modelRevision:MODEL_REVISION}}),null);
+ assert.throws(()=>createLookAppearance({...studio,manual:{...studio.manual,face:{noseWidth:30}}},[]),/incompatível/);
+ store.close();
+});
