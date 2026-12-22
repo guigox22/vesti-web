@@ -1,4 +1,5 @@
 import './google-config.js';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=08';
 import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=07';
 import {optionsForCategory,representationFor,representationLabel,resolveWardrobeOutfit} from './wardrobe-3d.js?v=06';
 import {createLookAppearance,verifiedAppearance,appearanceStatus} from './look-snapshot.js?v=07';
@@ -13,7 +14,8 @@ import {variantPalette,variantSlots,defaultCustomization,sanitizeCustomization,s
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 $('#date-label').textContent=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()).toUpperCase();
 const emoji={'Parte de cima':'👕','Parte de baixo':'👖','Calçado':'👟','Acessório':'⌚','Agasalho':'🧥'};
-const dataStore=await openVestiStore();
+const guestStore=await openVestiStore(),cloud=await initializeCloud(),dataStore=cloud.store||guestStore;
+const accountMode=dataStore.kind==='cloud';let cloudStatusError='',sessionLocked=false;
 let data=dataStore.state,activeFilter='Todas',wardrobe=data.wardrobe,savedLooks=data.looks,avatarScenes=[],writing=false,writeError='';
 function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),3500)}
 function showStorageStatus(message){
@@ -26,18 +28,23 @@ if(dataStore.readOnly)showStorageStatus(dataStore.message);
 else if(data.recovery.length)showStorageStatus('Alguns dados antigos precisaram de recuperação. Os registros originais foram preservados. Você pode exportar o backup.');
 async function persistChange(transform){
  if(writing){writeError='Aguarde a gravação anterior.';toast(writeError);return false}
- writing=true;writeError='';
+ writing=true;writeError='';cloudStatusError='';renderAccountStatus();
  try{const candidate=transform(data);data=await dataStore.save(candidate);wardrobe=data.wardrobe;savedLooks=data.looks;return true}
  catch(err){
   writeError=err instanceof StorageConflict?err.message:err?.name==='QuotaExceededError'?'Espaço insuficiente no navegador. Nenhuma alteração foi salva.':dataStore.readOnly?'Armazenamento indisponível. Nenhuma alteração foi salva.':(err?.message||'Não foi possível gravar')+' Nenhuma alteração foi salva.';
+  if(accountMode){
+   writeError=err instanceof StorageConflict?'A conta mudou em outro dispositivo. Atualize os dados antes de salvar novamente.':dataStore.readOnly?'Dados da conta indisponíveis. Atualize ou entre novamente.':(err?.message||'Não foi possível salvar')+' A gravação na nuvem não foi confirmada.';
+   cloudStatusError=writeError;
+  }
   if(err instanceof StorageConflict||dataStore.readOnly)showStorageStatus(writeError);
   toast(writeError);return false;
- }finally{writing=false}
+ }finally{writing=false;renderAccountStatus()}
 }
 $('#export-storage').onclick=()=>{
  // Explicit local export; includes raw migration backup even if a legacy JSON is malformed.
- const legacy={};for(const key of ['vestiWardrobe','vestiLooks','vestiAvatarSettings'])try{legacy[key]=localStorage.getItem(key)}catch{legacy[key]=null}
- const blob=new Blob([JSON.stringify({exportVersion:1,exportedAt:new Date().toISOString(),state:data,legacy},null,2)],{type:'application/json'});
+ const legacy={};if(!accountMode)for(const key of ['vestiWardrobe','vestiLooks','vestiAvatarSettings'])try{legacy[key]=localStorage.getItem(key)}catch{legacy[key]=null}
+ if(accountMode&&dataStore.readOnly){toast('Os dados da conta não estão disponíveis para exportação.');return}
+ const blob=new Blob([JSON.stringify({exportVersion:1,exportedAt:new Date().toISOString(),source:accountMode?'conta':'navegador',state:data,...(!accountMode?{legacy}:{})},null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vesti-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  toast('Backup exportado. Guarde o arquivo em segurança: ele pode conter suas fotos.');
 };
@@ -270,7 +277,7 @@ $('#save-avatar').onclick=async()=>{
  if(selectedPreset==='importado'){toast('O GLB importado ainda não pode ser salvo. Selecione um dos avatares Vesti para salvar a configuração.');return}
  const button=$('#save-avatar');button.disabled=true;
  const settings={build:'0.6.0',customizations,preset:selectedPreset,shape:$('#body-shape').value,height:$('#height-shape').value,animation:$('#animation-choice').value};
- try{if(await persistChange(current=>withAvatarSettings(current,settings)))toast('Configuração dos personagens salva neste dispositivo.')}finally{button.disabled=false}
+ try{if(await persistChange(current=>withAvatarSettings(current,settings)))toast(accountMode?'Configuração dos personagens salva na sua conta.':'Configuração dos personagens salva neste dispositivo.')}finally{button.disabled=false}
 };
 $('#reference-photos').onchange=e=>{const files=[...e.target.files].slice(0,4);$('#photo-preview').innerHTML='';files.forEach(f=>{const img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt='Foto de referência';$('#photo-preview').append(img)});if(files.length)toast('Fotos carregadas localmente. Ainda não foram enviadas para geração do avatar.')};$('#avatar-provider').onclick=()=>window.open('https://avatarsdk.com/metaperson-creator/','_blank','noopener');
 
@@ -444,28 +451,98 @@ async function weather(){try{let lat=-23.5505,lon=-46.6333;try{const p=await new
 $('#calendar-help').onclick=()=>alert('Integração planejada: criar um projeto no Google Cloud, ativar Google Calendar API, configurar OAuth 2.0 e implementar a troca segura de tokens no backend. Não coloque client_secret no frontend.');$('#invite').onclick=()=>toast('Convites serão ativados após configurar contas e backend social.');
 renderWardrobe();renderLooks();weather();
 
-// Google Identity Services: login de perfil sem armazenar ou publicar o ID token.
-const googleAccount = document.querySelector('#google-account');
-function showGoogleSetup(){toast('Configure o OAuth Client ID em src/google-config.js e cadastre o domínio do site no Google Cloud Console.');}
+// Cloud account is authenticated by Supabase Auth. When not provisioned,
+// Google Identity Services remains a clearly labelled local-profile preview.
+const googleAccount=$('#google-account');
+function hasGuestData(){
+ const s=guestStore.state;return s.wardrobe.length>0||s.looks.length>0||Object.keys(s.avatarSettings).length>0;
+}
+function renderAccountStatus(){
+ const menu=$('#account-menu'),status=$('#account-sync-status');
+ let message,short,kind;
+ if(accountMode){
+  if(dataStore.readOnly||sessionLocked){kind='error';message=cloud.error||dataStore.message||'Sessão indisponível. Atualize para acessar sua conta.';short='Conta indisponível · dados protegidos'}
+  else if(writing){kind='cloud';message='Salvando dados na sua conta Google...';short='Salvando na nuvem…'}
+  else if(cloudStatusError){kind='error';message=cloudStatusError;short='Gravação não confirmada · consulte a conta'}
+  else{kind='cloud';message=dataStore.exists?'Dados vinculados à sua conta Google. Alterações confirmadas na nuvem.':'Conta Google conectada. Comece a cadastrar ou importe os dados locais.';short=dataStore.exists?'Conta Google · sincronizado com a nuvem':'Conta Google · nova conta'}
+ }else if(cloud.configured){kind='local';message='Modo local. Entre com Google para acessar seu armário e looks da conta.';short='Modo local · entre com Google para sincronizar'}
+ else{kind='local';message='Sincronização ainda não configurada. O login abaixo exibe apenas o perfil; roupas e looks ficam no navegador.';short='Modo local · nuvem não configurada'}
+ menu.dataset.sync=kind;
+ menu.querySelector('summary').setAttribute('aria-label',short+' — minha conta');
+ status.textContent=message;$('#looks-storage-note').textContent=short;$('#wardrobe-storage-note').textContent=short;
+ const importButton=$('#cloud-import'),refreshButton=$('#cloud-refresh');
+ importButton.hidden=!(accountMode&&cloud.user&&!dataStore.readOnly&&dataStore.exists===false&&hasGuestData());
+ refreshButton.hidden=!accountMode;importButton.disabled=writing||sessionLocked;refreshButton.disabled=writing||sessionLocked;
+ const signout=googleAccount.querySelector('.user-signout');if(signout)signout.disabled=writing||sessionLocked;
+}
+function makeButton(label,handler,primary=false){
+ const b=document.createElement('button');b.className='btn '+(primary?'primary':'outline');b.type='button';b.textContent=label;b.onclick=handler;return b;
+}
+function renderProfile(name,email,signOut){
+ name=typeof name==='string'?name:'';email=typeof email==='string'?email:'';
+ const avatar=document.createElement('span');avatar.className='google-profile-initial';avatar.textContent=(name||email||'G').trim().charAt(0).toUpperCase();
+ const info=document.createElement('span');info.className='google-profile-info';
+ const b=document.createElement('b');b.textContent=name||'Conta Google';const small=document.createElement('small');small.textContent=email||'';info.append(b,small);
+ const out=makeButton('Sair',signOut);out.classList.add('user-signout');googleAccount.replaceChildren(avatar,info,out);
+}
+function lockAndReload(){
+ if(sessionLocked)return;
+ sessionLocked=true;dataStore.close();guestStore.close();
+ // Remove the account UI before reload, including any open dialog or stale avatar.
+ document.body.style.visibility='hidden';window.location.replace(new URL('./',window.location.href).href);
+}
+async function cloudSignOut(){
+ if(writing||sessionLocked)return;
+ try{const {error}=await cloud.client.auth.signOut({scope:'local'});if(error)throw error;lockAndReload()}catch{toast('Não foi possível encerrar a sessão Google. Tente novamente.')}
+}
+function showCloudAccount(){
+ if(cloud.user){
+  const metadata=cloud.user.user_metadata||{};
+  renderProfile(metadata.full_name||metadata.name,cloud.user.email,cloudSignOut);
+ }else if(accountMode){
+  googleAccount.replaceChildren(makeButton('Tentar novamente',()=>window.location.reload()));
+  if(cloud.client)googleAccount.append(makeButton('Encerrar sessão',cloudSignOut));
+ }else{
+  googleAccount.replaceChildren(makeButton('Entrar com Google',async()=>{
+   try{await loginWithGoogle(cloud.client,new URL('./',window.location.href).href)}catch(err){toast(err.message)}
+  },true));
+ }
+ renderAccountStatus();
+}
+$('#cloud-refresh').onclick=()=>{if(!writing)window.location.reload()};
+$('#cloud-import').onclick=async()=>{
+ if(!accountMode||!cloud.user||dataStore.readOnly||dataStore.exists!==false||writing||sessionLocked)return;
+ const local=guestStore.state;
+ if(!hasGuestData())return;
+ if(!confirm('Importar '+local.wardrobe.length+' peça(s), '+local.looks.length+' look(s) e os ajustes deste navegador para sua conta Google? As fotos serão enviadas para o banco privado da conta. A cópia local será preservada.'))return;
+ if(await persistChange(()=>structuredClone(local))){
+  archivedEntries=new Map();lookContext=null;populateTryOn([],false);
+  $('#body-shape').value='0';$('#height-shape').value='100';$('#animation-choice').value='idle';restoreAvatarSettings();renderWardrobe();renderLooks();
+  toast('Dados locais importados para sua conta Google!');renderAccountStatus();
+ }
+};
+function showGoogleSetup(){toast('Configure o projeto Supabase e a autenticação Google para vincular seus dados.')}
 function finishGoogleLogin(response){
-  try{
-    const payload=JSON.parse(decodeURIComponent(escape(atob(response.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));
-    const avatar=document.createElement('img');avatar.className='google-profile-photo';avatar.src=payload.picture||'';avatar.alt='';
-    const info=document.createElement('span');info.className='google-profile-info';
-    const name=document.createElement('b');name.textContent=payload.name||'Conta Google';
-    const email=document.createElement('small');email.textContent=payload.email||'';
-    info.append(name,email);const out=document.createElement('button');out.className='btn outline';out.type='button';out.textContent='Sair';out.onclick=()=>{google.accounts.id.disableAutoSelect();googleAccount.replaceChildren();showGoogleButton();document.querySelectorAll('.user-avatar').forEach(x=>x.textContent='G');toast('Sessão Google encerrada neste navegador.')};
-    googleAccount.replaceChildren(avatar,info,out);
-    document.querySelectorAll('.user-avatar').forEach(x=>{x.textContent=(payload.name||'G').trim().charAt(0).toUpperCase()});
-    toast('Conta Google conectada neste navegador.');
-  }catch{toast('Não foi possível ler o perfil retornado pelo Google.');}
+ try{
+  const payload=JSON.parse(decodeURIComponent(escape(atob(response.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));
+  renderProfile(payload.name,payload.email,()=>{window.google?.accounts?.id?.disableAutoSelect();googleAccount.replaceChildren();showLocalGoogleButton();toast('Perfil local desconectado.')});
+  toast('Perfil Google conectado apenas neste navegador. A nuvem ainda não está configurada.');
+ }catch{toast('Não foi possível ler o perfil local retornado pelo Google.')}
 }
-function showGoogleButton(){
-  const clientId=window.VESTI_GOOGLE_CLIENT_ID;
-  if(!clientId){googleAccount.replaceChildren();const b=document.createElement('button');b.className='btn outline';b.type='button';b.textContent='Entrar com Google';b.onclick=showGoogleSetup;googleAccount.append(b);return;}
-  if(!window.google?.accounts?.id)return;
-  window.google.accounts.id.initialize({client_id:clientId,callback:finishGoogleLogin,auto_select:false});
-  googleAccount.replaceChildren();window.google.accounts.id.renderButton(googleAccount,{type:'standard',theme:'outline',size:'medium',shape:'pill',text:'signin_with',locale:'pt-BR'});
+function showLocalGoogleButton(){
+ const clientId=window.VESTI_GOOGLE_CLIENT_ID;
+ if(!clientId||!window.google?.accounts?.id){googleAccount.replaceChildren(makeButton('Configurar login Google',showGoogleSetup));return}
+ window.google.accounts.id.initialize({client_id:clientId,callback:finishGoogleLogin,auto_select:false});
+ googleAccount.replaceChildren();window.google.accounts.id.renderButton(googleAccount,{type:'standard',theme:'outline',size:'medium',shape:'pill',text:'signin_with',locale:'pt-BR'});
 }
-window.initVestiGoogle=showGoogleButton;
-showGoogleButton();
+if(cloud.configured){
+ showCloudAccount();
+ cloud.client?.auth.onAuthStateChange((event,session)=>{
+  // On account change, never reuse an in-memory workspace under a new token.
+  const signedOut=event==='SIGNED_OUT'&&accountMode,changed=['SIGNED_IN','TOKEN_REFRESHED','INITIAL_SESSION'].includes(event)&&cloud.user&&session?.user?.id!==cloud.user.id,newSession=event==='SIGNED_IN'&&!cloud.user&&!accountMode&&session?.user?.id;
+  if(signedOut||changed||newSession)lockAndReload();
+ });
+}else{
+ renderAccountStatus();showLocalGoogleButton();
+ if(window.VESTI_GOOGLE_CLIENT_ID){const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=showLocalGoogleButton;document.head.append(script)}
+}

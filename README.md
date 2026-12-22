@@ -1,6 +1,39 @@
-# Vesti Web — versão 0.7.0
+# Vesti Web — versão 0.8.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Conta Google e armazenamento em nuvem (0.8.0 — integração preparada)
+
+A versão 0.8.0 implementa um adaptador de persistência Supabase Auth + PostgreSQL que usa o mesmo documento de dados dos looks completos, sem migrar ou apagar o IndexedDB do visitante. **O serviço ainda precisa ser provisionado: o repositório contém URL e chave pública vazias em `src/cloud-config.js`.** Até a ativação, o site funciona como antes, com uma indicação explícita de que o perfil Google local não sincroniza dados.
+
+### Ativação do projeto (uma vez)
+
+1. Crie ou selecione um projeto exclusivo do Vesti no [Supabase Dashboard](https://supabase.com/dashboard/projects). Confirme o plano e as cotas de armazenamento escolhidos pelos responsáveis pelo projeto.
+2. No SQL Editor do projeto, execute integralmente a migração [supabase/migrations/202612220001_vesti_private_cloud.sql](supabase/migrations/202612220001_vesti_private_cloud.sql). Ela cria as tabelas privadas, as políticas RLS e as funções atômicas. Revise os testes de isolamento antes de disponibilizar o projeto.
+3. No Google Cloud Console, abra o cliente OAuth 2.0 Web do Vesti (já existe um Client ID público em `src/google-config.js`). Adicione o callback **`https://<ref-do-projeto>.supabase.co/auth/v1/callback`** nas URIs de redirecionamento autorizadas. Mantenha o domínio do Vesti entre as origens JavaScript autorizadas e, se o Google estiver em modo de teste, adicione as contas autorizadas a testar.
+4. Em Authentication → Providers → Google no Supabase, habilite o provedor e configure o Client ID e **o Client Secret diretamente no painel do Supabase**. Nunca coloque o secret Google, uma chave secreta Supabase, uma chave service_role ou uma senha em um arquivo público ou no GitHub.
+5. Em Authentication → URL Configuration, use `https://guigox22.github.io/vesti-web/` como Site URL e adicione exatamente esse endereço à lista de Redirect URLs. Para desenvolvimento, adicione separadamente a URL local necessária.
+6. Em `src/cloud-config.js`, preencha apenas a URL pública HTTPS do projeto e a **Publishable key** (`sb_publishable_...`). O código carrega a versão fixada da biblioteca Supabase e habilita Google OAuth com PKCE. A identidade é verificada no servidor Auth com `getUser()`, não pelo e-mail ou por decodificar um token no navegador.
+7. Publique a alteração de configuração. Entre com duas contas reais diferentes e verifique que peças, fotos e looks são privados; teste com a mesma conta em dois dispositivos. Não desative RLS para resolver problemas de conexão.
+
+Documentação oficial: [Google Auth](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), [API keys](https://supabase.com/docs/guides/getting-started/api-keys) e [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+### Após a ativação
+
+- Em **Conta**, escolha **Entrar com Google**. A URL OAuth redireciona de volta ao Vesti; a sessão autenticada determina o identificador privado da conta.
+- Uma conta nova começa vazia. Se existir uma base de visitante neste navegador, aparece **Importar dados locais**. Só importe se esses dados pertencerem a você: é exigida confirmação explícita antes do envio de roupas, looks, fotos e ajustes do avatar. O visitante permanece preservado e nenhuma conta existente é sobrescrita na importação.
+- **Salvar personagem**, adicionar/editar/excluir peças e **Salvar look** passam a gravar na nuvem quando autenticado. Na outra tela, entre com a mesma conta e/ou escolha **Atualizar dados**. O app é online durante a sessão da conta; não há fila offline nem sincronização contínua por websocket. Sem conexão ou sessão validada, não se mostra o armário do visitante como se fosse da conta.
+- **Sair** encerra a sessão deste navegador e volta ao modo local separado. A exportação enquanto autenticado contém apenas a base daquela conta, sem os backups antigos do visitante.
+
+### Projeto de dados e segurança
+
+- `vesti_documents`: um documento de metadados por UID Supabase (FK auth.users), com revisão monotônica. Guarda as configurações dos avatares, armário e snapshots completos de looks. A conta é identificada pela UID autenticada, não por um e-mail recebido no cliente.
+- `vesti_photos`: imagens raster privadas por UID e identificador, sem URLs públicas. A foto é enviada separadamente apenas quando necessária; fotos históricas permanecem referenciadas. O commit dos metadados verifica todas as referências e remove fotos não utilizadas; uploads interrompidos podem ficar privados temporariamente e são limpos em operações posteriores. Limites do protótipo: 250 imagens/100 MiB de dados raster codificados por conta, 2,2 milhões de caracteres por imagem e 2 MiB de metadados por documento. A confirmação é atômica e o CAS evita sobrescrita silenciosa de uma versão mais recente.
+- RLS permite leitura apenas ao proprietário autenticado; o visitante não tem privilégios de leitura/escrita. A escrita usa RPCs com `security definer` e `search_path` vazio, conferindo `auth.uid()` e o UID esperado; acesso direto de escrita é revogado. A mudança de conta bloqueia o workspace em memória e recarrega a aplicação. A chave publicável não concede acesso de administrador.
+- O SDK gerencia os tokens de sessão; nenhum token OAuth ou secret é armazenado no documento do aplicativo. O protótipo usa um documento JSONB e fotos separadas no PostgreSQL, não um bucket de objetos. Para crescimento, migrar imagens para Storage privado e decompor looks/armário em tabelas normalizadas antes do compartilhamento granular.
+- Compartilhamento e amigos ainda não estão habilitados: a base privada será a fonte para futuramente conceder acesso explícito a um look específico, sem liberar a conta inteira. Google Calendar também requer autorização separada.
+
+**Verificação local:** 32 testes automatizados incluindo PostgreSQL real em PGlite com papéis anon/authenticated e dois sujeitos distintos, RLS, RPC, controle de versão, fotos, importação e falha de conexão; teste em Chromium com sessões simuladas em contextos independentes, login, importação consentida, look em outro navegador, conflito, troca/saída de conta e modo local. A autenticação Google e o banco Supabase hospedado **ainda não foram testados ao vivo**; dependemos do provisionamento e das credenciais públicas do projeto. O teste browser não substitui uma validação em aparelhos reais.
 
 ## Looks completos (0.7.0)
 
@@ -52,7 +85,7 @@ Acesse `http://localhost:8000`.
 - Persistência local versionada de armário, looks, fotos e configurações dos avatares via IndexedDB (com migração de localStorage).
 - Seleção de roupas, calçados, agasalhos e acessórios do armário com troca de geometria 3D compatível nos dois avatares; looks guardam a seleção histórica de peças e as configurações manual e efetiva do avatar.
 - Consulta de clima Open-Meteo com localização opcional e fallback São Paulo.
-- Login de perfil com Google Identity Services, condicionado a configurar um OAuth Client ID público.
+- Login Google de perfil local quando não configurado; integração Supabase Auth e persistência privada preparada para ativação (0.8.0).
 - Telas de agenda e amigos preparadas, ainda sem backend.
 
 ## Vínculo entre armário e provador 3D (0.6.0 / FIX-05)
@@ -80,7 +113,7 @@ Esta etapa corrige FIX-01, FIX-02 e FIX-03 da investigação, e parte da migraç
 - **Fotos centralizadas:** uma imagem raster é armazenada uma vez na coleção de fotos do novo documento; peças e looks referenciam o identificador. Compartilhar a mesma imagem não cria outra cópia. Looks preservam os metadados históricos mesmo se a peça for excluída; a referência mantém a foto até não haver mais peças/looks que a utilizem. As cópias antigas ainda podem existir no backup de localStorage.
 - **Concorrência:** gravações usam revisão esperada; outra aba não pode sobrescrever uma versão mais recente silenciosamente. Em conflito, recarregar o Vesti antes de salvar novamente.
 - **Exportar backup:** no guarda-roupa, exporte um JSON local com a base confirmada disponível e os valores legados originais, inclusive JSON danificado. Guarde-o em segurança, pois pode conter fotos. A reimportação automática e uma opção explícita para remover backup legado ainda são pendentes; não apague o armazenamento do navegador sem guardar o backup. A exclusão no catálogo novo não apaga o backup antigo.
-- **Limites:** o armazenamento permanece neste navegador/origem e não sincroniza com outros dispositivos, não é separado por conta Google e está sujeito a políticas de quota, privacidade e limpeza do navegador. A importação do arquivo GLB pessoal não é persistida; o botão de salvar não anuncia que salvou um GLB importado. A versão 0.7.0 restaura looks completos usando os avatares Vesti compatíveis; a simulação de camadas e o GLB importado não são persistidos. Backend e ajustes corporais individuais por avatar permanecem etapas futuras.
+- **Limites do modo local:** sem a ativação da nuvem 0.8.0 ou sem autenticação, o armazenamento permanece neste navegador/origem, sujeito a políticas de quota, privacidade e limpeza do navegador. A importação do arquivo GLB pessoal não é persistida; o botão de salvar não anuncia que salvou um GLB importado. A versão 0.7.0 restaura looks completos usando os avatares Vesti compatíveis; a simulação de camadas e o GLB importado não são persistidos. O provisionamento do backend e os ajustes corporais individuais por avatar permanecem etapas a completar.
 
 ### Testar armazenamento
 
@@ -98,15 +131,15 @@ A verificação de integração foi executada em Chromium headless com viewport 
 - Geração automática de avatar a partir de fotos: não ativada. MetaPerson oferece criação a partir de selfie e exportação GLB, mas integração empresarial/iframe/API depende de credenciais e plano elegível. Nunca inserir client secret no navegador.
 - A importação de GLB mostra o avatar, mas controles de corpo/pele não modificam automaticamente modelos externos; isso requer rig/blendshapes compatíveis e mapeamento.
 - As roupas cadastradas podem usar equivalentes 3D moduláveis existentes. Reproduzir cada peça específica requer assets 3D (GLB/GLTF), rigging/skin weights ou garment fitting, tamanhos e compatibilidade com o avatar. Uma foto 2D não se transforma automaticamente em roupa 3D fiel.
-- O login Google identifica e exibe o perfil apenas no navegador. Não cria uma sessão autenticada no servidor, nem sincroniza o armário entre dispositivos.
-- A leitura do Google Calendar, sincronização, convites sociais e compartilhamento ainda não estão conectados.
-- Dados são locais neste protótipo e não sincronizam entre dispositivos.
+- Enquanto a configuração Supabase estiver vazia, o login Google identifica apenas o perfil local. Depois de provisionar a integração 0.8.0 conforme acima, a sessão do Supabase Auth habilita a base privada da conta.
+- A leitura do Google Calendar, convites sociais e compartilhamento ainda não estão conectados. A sincronização depende da ativação do projeto de nuvem.
+- Visitantes e o protótipo sem configuração de nuvem continuam com dados locais; não atribua o perfil local Google a uma conta em nuvem.
 
 ## Arquitetura recomendada para produto
 - Frontend: React + TypeScript + Vite ou Next.js; Three.js para renderização GLB.
 - Avatar: MetaPerson/Avatar SDK como candidato para geração por foto. Confirmar termos, retenção de imagens, licença comercial e custo antes de contratar. Alternativa: fluxo próprio de criação/modelagem.
 - Roupa 3D: produção/ajuste de peças em CLO3D e exportação GLB/GLTF; CLO documenta exportação de tecido/material em GLTF/GLB. Criar biblioteca de peças por tamanho e rig.
-- Backend: Supabase Auth + PostgreSQL + Storage com RLS em todas as tabelas expostas; ou Firebase.
+- Backend: Supabase Auth + PostgreSQL com RLS implementados na 0.8.0; projeto a provisionar. Storage privado e tabelas granulares são recomendados para uma escala maior.
 - Agenda: Google Calendar API com OAuth 2.0 e tokens mantidos no backend.
 - Clima: Open-Meteo no protótipo; validar licença/atribuição e limites comerciais para produção.
 
@@ -132,13 +165,13 @@ A meta de representar 80% da aparência/roupa precisa ser validada com testes co
 Este projeto é um site estático e pode ser publicado pelo GitHub Pages. O workflow em .github/workflows/deploy-pages.yml publica cada atualização enviada à branch main. No primeiro envio, habilite Pages em Settings → Pages → Build and deployment → GitHub Actions. O endereço ficará no formato https://guigox22.github.io/vesti-web/.
 O site publicado é público na internet. O catálogo e as fotos de referência continuam no armazenamento local do navegador; não inclua dados privados no código.
 
-## Configurar login Google
+## Configurar somente o perfil Google local (modo sem nuvem)
 1. No Google Cloud Console, crie um cliente OAuth 2.0 do tipo **Aplicativo da Web** e configure a tela de consentimento.
 2. Em **Origens JavaScript autorizadas**, adicione `https://guigox22.github.io` e, para desenvolvimento, `http://localhost:8000`.
 3. Cole o Client ID público em `src/google-config.js`. Não adicione `client_secret`, senha nem token ao projeto.
 4. Publique novamente. O usuário escolhe a conta e consente com o login Google; o Vesti mostra nome e e-mail no navegador.
 
-Para autenticação de verdade com sessão, dados sincronizados e acesso a APIs Google, o Vesti precisa de backend e validação do token. O login de perfil acima sozinho não protege dados nem cria contas persistentes.
+O login de perfil acima sozinho não protege dados nem cria contas persistentes. Para autenticação real e dados sincronizados, siga a ativação Supabase 0.8.0 no início deste documento. Para Google Calendar, será necessária uma autorização de escopo específica.
 
 ### Compatibilidade WebGL
 Se o navegador não conseguir criar um contexto WebGL, o app continua funcionando com prévia estática do avatar padrão, controles de configuração e salvamento local. As mudanças não são exibidas nessa prévia; a renderização e customização visual exigem WebGL.

@@ -1,0 +1,13 @@
+/* Account state is explicit: a local profile is not cloud authentication. */
+.account-sync-status{font-size:12px;line-height:1.5;margin:12px 0 0;color:#bdc9d5;overflow-wrap:anywhere;max-width:270px}
+.account-cloud-actions{display:grid;gap:8px;margin-top:10px}
+.account-cloud-actions .btn{min-height:40px;font-size:12px;white-space:normal;text-align:center}
+.account-menu[data-sync="cloud"] summary{border-color:#388c80}
+.account-menu[data-sync="error"] summary{border-color:#ba8a4c}
+.account-menu[data-sync="cloud"] summary::after,.account-menu[data-sync="error"] summary::after{content:"";height:7px;width:7px;border-radius:50%;background:#77d7ad;flex:none}
+.account-menu[data-sync="error"] summary::after{background:#f0ba73}
+.page-heading .cloud-page-status{font-size:11px;color:#b1c6d8;margin:8px 0 0;line-height:1.4}
+.google-profile-initial{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:#17394a;color:#8fdcff;font-weight:700}
+#google-account{flex-wrap:wrap}
+#google-account .user-signout{min-height:36px}
+@media(max-width:700px){.account-popover{max-width:min(300px,calc(100vw - 24px))}.account-menu[data-sync] summary{gap:5px}}
