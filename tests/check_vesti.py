@@ -63,6 +63,6 @@ assert not found-set(parser.ids),found-set(parser.ids)
 for filename in ['casual-walker-lod1.glb','hiker-lod1.glb']:
     assert filename not in js
 if shutil.which('node'):
-    for file in ['src/app.js','src/vesti-avatar.js','src/storage.js']:
+    for file in ['src/app.js','src/vesti-avatar.js','src/storage.js','src/wardrobe-3d.js']:
         subprocess.run(['node','--input-type=module','--check'],input=(ROOT/file).read_bytes(),check=True)
 print('OK: apenas dois presets, controles e IDs válidos.')

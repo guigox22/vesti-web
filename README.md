@@ -1,4 +1,4 @@
-# Vesti Web — versão 0.5.2
+# Vesti Web — versão 0.6.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
 
@@ -7,7 +7,7 @@ Protótipo web responsivo com foco no provador 3D e na personalização híbrida
 - Os dois têm 23 ossos e peças independentes. Alterar o penteado, roupa ou calçado troca malhas 3D; as cores também podem ser personalizadas.
 - Cabelo: curto modelado, raspado, topete, ondulado, longo e rabo de cavalo. O masculino mantém também o cabelo curto original texturizado.
 - Roupas: camiseta, polo, moletom, jeans, chino, bermuda. Calçados: botas, tênis casual e tênis esportivo. Acessórios: óculos, relógio, colar, boné e mochila (podem ser combinados).
-- Selecione **Salvar personagem** para persistir as configurações individuais de ambos os avatares neste navegador. Os dados da versão anterior são migrados; a cor do armário tem prioridade sobre a cor manual.
+- Selecione **Salvar personagem** para persistir as configurações individuais de ambos os avatares neste navegador. Os dados da versão anterior são migrados; um modelo vinculado do armário tem prioridade sobre a geometria e a cor manuais.
 - Modelos editáveis em `modelagem/vesti_avatar_01.blend` e `modelagem/vesti_avatar_01_feminino.blend`. Os GLBs em `src/assets/` têm texturas incorporadas. Visibilidade dos grupos é controlada pelo app, a partir dos extras `vesti_variant_slot` e `vesti_variant`.
 - Geometria de base adaptada de Realistic Human — Mint, indicado como CC0 no protótipo Vesti: https://mint.gg/free-3d-models/realistic-human . Novas peças e cabelos são modelagens próprias do protótipo.
 - Limites: modelos semirrealistas, feminino derivado da base do masculino, sem simulação física de tecido/cabelo, dedos individuais ou expressões faciais. Combinações podem exigir ajustes de encaixe. O formato das roupas do armário não é gerado a partir de fotos.
@@ -27,12 +27,28 @@ Acesse `http://localhost:8000`.
 - Importação de avatar pessoal em `.glb` com texturas incorporadas.
 - Controles de proporção, altura visual, pose dos braços e customização de peças dos avatares Vesti.
 - Upload local de fotos de referência (prévia local, sem transmissão).
-- Cadastro de peças com categoria, cor, estilo, estação e foto.
+- Cadastro e edição de peças com categoria, cor, estilo, estação, foto e vínculo opcional a um equivalente 3D.
 - Persistência local versionada de armário, looks, fotos e configurações dos avatares via IndexedDB (com migração de localStorage).
-- Seleção de peças para compor e salvar looks.
+- Seleção de roupas, calçados, agasalhos e acessórios do armário com troca de geometria 3D compatível nos dois avatares; looks guardam a seleção de peças.
 - Consulta de clima Open-Meteo com localização opcional e fallback São Paulo.
 - Login de perfil com Google Identity Services, condicionado a configurar um OAuth Client ID público.
 - Telas de agenda e amigos preparadas, ainda sem backend.
+
+## Vínculo entre armário e provador 3D (0.6.0 / FIX-05)
+
+1. Abra **Meu guarda-roupa** e cadastre uma peça ou clique em **Editar** em uma peça existente. A foto existente é preservada se não escolher outra.
+2. Escolha **Modelo 3D aproximado** de acordo com a categoria e ajuste a cor de prévia. Salve a peça.
+3. Clique em **Experimentar** no cartão ou escolha a peça no provador. O modelo e a cor vinculados entram nos dois visualizadores do avatar Vesti ativo. Ao selecionar o outro avatar, as mesmas peças são reaplicadas usando suas malhas correspondentes.
+4. Para recuperar os ajustes manuais, retire a seleção do armário. Os controles bloqueados durante a seleção são liberados. Acessórios podem ser combinados, com uma geometria por tipo.
+5. **Salvar look** guarda as peças selecionadas, incluindo agasalho e acessórios, com as referências à representação 3D na cópia histórica.
+
+A versão do documento IndexedDB continua 1. Registros anteriores sem vínculo são válidos e permanecem disponíveis; não é preciso recadastrar fotos ou roupas. O vínculo novo é opcional e validado por categoria. Os dados e configurações manuais de cada avatar permanecem separados dos ajustes temporários do provador.
+
+**Limites:** peça sem equivalente não troca nem recolore uma geometria alheia. O moletom vinculado substitui a parte de cima (ainda não há camadas). Acessórios mantêm a cor original de sua malha. O catálogo usa os modelos existentes, não reconstrói estampas, cortes ou caimento a partir da foto. Modelos GLB importados e a prévia estática não exibem essas variantes do armário.
+
+Os testes de vínculo verificam as geometrias de ambos os GLBs, compatibilidade por categoria, prioridade e restauração das preferências manuais, agasalhos, acessórios, edição, fotos, looks e abertura de documentos 0.5.2 sem perda de dados.
+
+Verificação de integração: Chromium headless em viewport de celular (390 × 844), com WebGL ativo e GLBs reais, conferiu a visibilidade das malhas nos dois visualizadores (camiseta/polo, moletom e tênis esportivo), edição da peça antiga sem perda da foto, acessórios, restauração dos controles manuais, salvamento do look e recarga. Clima, Google e CDN foram substituídos por recursos locais/de teste; ainda é necessário validar a aparência e o desempenho em celulares físicos.
 
 ## Persistência e recuperação local (0.5.2)
 
@@ -43,7 +59,7 @@ Esta etapa corrige FIX-01, FIX-02 e FIX-03 da investigação, e parte da migraç
 - **Fotos centralizadas:** uma imagem raster é armazenada uma vez na coleção de fotos do novo documento; peças e looks referenciam o identificador. Compartilhar a mesma imagem não cria outra cópia. Looks preservam os metadados históricos mesmo se a peça for excluída; a referência mantém a foto até não haver mais peças/looks que a utilizem. As cópias antigas ainda podem existir no backup de localStorage.
 - **Concorrência:** gravações usam revisão esperada; outra aba não pode sobrescrever uma versão mais recente silenciosamente. Em conflito, recarregar o Vesti antes de salvar novamente.
 - **Exportar backup:** no guarda-roupa, exporte um JSON local com a base confirmada disponível e os valores legados originais, inclusive JSON danificado. Guarde-o em segurança, pois pode conter fotos. A reimportação automática e uma opção explícita para remover backup legado ainda são pendentes; não apague o armazenamento do navegador sem guardar o backup. A exclusão no catálogo novo não apaga o backup antigo.
-- **Limites:** o armazenamento permanece neste navegador/origem e não sincroniza com outros dispositivos, não é separado por conta Google e está sujeito a políticas de quota, privacidade e limpeza do navegador. A importação do arquivo GLB pessoal não é persistida; o botão de salvar não anuncia que salvou um GLB importado. O look completo (avatar, geometria e camadas) ainda não é reaplicável. A associação roupa/representação 3D, backend e ajustes corporais individuais por avatar permanecem etapas futuras.
+- **Limites:** o armazenamento permanece neste navegador/origem e não sincroniza com outros dispositivos, não é separado por conta Google e está sujeito a políticas de quota, privacidade e limpeza do navegador. A importação do arquivo GLB pessoal não é persistida; o botão de salvar não anuncia que salvou um GLB importado. O look completo (avatar, geometria e camadas) ainda não é reaplicável. Backend e ajustes corporais individuais por avatar permanecem etapas futuras.
 
 ### Testar armazenamento
 
@@ -60,7 +76,7 @@ A verificação de integração foi executada em Chromium headless com viewport 
 ## Limitações / o que não está conectado
 - Geração automática de avatar a partir de fotos: não ativada. MetaPerson oferece criação a partir de selfie e exportação GLB, mas integração empresarial/iframe/API depende de credenciais e plano elegível. Nunca inserir client secret no navegador.
 - A importação de GLB mostra o avatar, mas controles de corpo/pele não modificam automaticamente modelos externos; isso requer rig/blendshapes compatíveis e mapeamento.
-- As roupas do catálogo ainda são imagens e metadados. Vestir fisicamente o avatar requer assets 3D (GLB/GLTF), rigging/skin weights ou sistema de garment fitting, tamanhos e compatibilidade com o avatar. Uma foto 2D não se transforma automaticamente em roupa 3D fiel.
+- As roupas cadastradas podem usar equivalentes 3D moduláveis existentes. Reproduzir cada peça específica requer assets 3D (GLB/GLTF), rigging/skin weights ou garment fitting, tamanhos e compatibilidade com o avatar. Uma foto 2D não se transforma automaticamente em roupa 3D fiel.
 - O login Google identifica e exibe o perfil apenas no navegador. Não cria uma sessão autenticada no servidor, nem sincroniza o armário entre dispositivos.
 - A leitura do Google Calendar, sincronização, convites sociais e compartilhamento ainda não estão conectados.
 - Dados são locais neste protótipo e não sincronizam entre dispositivos.

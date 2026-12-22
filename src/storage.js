@@ -1,4 +1,5 @@
-// Vesti 0.5.2: versioned local persistence, independent from the UI/Three.js.
+import {normalizeRepresentation} from './wardrobe-3d.js?v=06';
+// Vesti 0.6.0: versioned local persistence, independent from the UI/Three.js.
 // The three legacy localStorage keys are read once; never overwritten automatically.
 export const DB_NAME='vesti-local', DB_VERSION=1, SCHEMA_VERSION=1;
 const STORE='documents', KEY='state';
@@ -21,7 +22,7 @@ function normalizeSettings(value){
  const clamp=(v,lo,hi,fallback)=>typeof v==='number'||typeof v==='string'&&v.trim()!==''?Number.isFinite(Number(v))?String(Math.min(hi,Math.max(lo,Number(v)))):fallback:fallback;
  const customizations={};
  for(const k of PRESETS){const c=value.customizations?.[k];if(!record(c))continue;const sanitized={colors:normalizeColors(c.colors),accessories:Array.isArray(c.accessories)?c.accessories.filter(x=>typeof x==='string'):[]};for(const slot of keys)if(typeof c[slot]==='string')sanitized[slot]=c[slot];customizations[k]=sanitized}
- return {build:'0.5.2',preset:['feminino','vesti_female'].includes(value.preset)?'vesti_female':'vesti',shape:clamp(value.shape,-8,8,'0'),height:clamp(value.height,90,110,'100'),animation:value.animation==='vesti_pose'?'vesti_pose':'idle',customizations,outfitColors:normalizeColors(value.outfitColors)};
+ return {build:'0.6.0',preset:['feminino','vesti_female'].includes(value.preset)?'vesti_female':'vesti',shape:clamp(value.shape,-8,8,'0'),height:clamp(value.height,90,110,'100'),animation:value.animation==='vesti_pose'?'vesti_pose':'idle',customizations,outfitColors:normalizeColors(value.outfitColors)};
 }
 function parse(raw,label,issues){
  if(raw===null||raw===undefined)return undefined;
@@ -47,7 +48,7 @@ function putPhoto(state,data,cache){
  state.photos[id]=data;cache?.set(data,id);return id;
 }
 function itemMetadata(value,id,photoId){
- return {id,name:string(value.name,'Peça recuperada'),category:CATEGORIES.has(value.category)?value.category:'Sem categoria',color:string(value.color,'Sem cor'),previewColor:color(value.previewColor),style:string(value.style,'Casual'),season:string(value.season,'Todas'),photoId:photoId||null};
+ return {id,name:string(value.name,'Peça recuperada'),category:CATEGORIES.has(value.category)?value.category:'Sem categoria',color:string(value.color,'Sem cor'),previewColor:color(value.previewColor),style:string(value.style,'Casual'),season:string(value.season,'Todas'),photoId:photoId||null,representation:normalizeRepresentation(value.category,value.representation)};
 }
 function itemIdentity(value){return typeof value==='string'||typeof value==='number'?String(value).trim():''}
 function validItem(value){return record(value)&&(itemIdentity(value.id)||string(value.name)||CATEGORIES.has(value.category))}
@@ -91,7 +92,7 @@ export function migrateLegacy(raw){
  return state;
 }
 
-function recognizedItem(item,photos){return record(item)&&typeof item.id==='string'&&typeof item.name==='string'&&CATEGORIES.has(item.category)&&typeof item.color==='string'&&typeof item.style==='string'&&typeof item.season==='string'&&(item.photoId===null||typeof item.photoId==='string'&&Object.hasOwn(photos,item.photoId))}
+function recognizedItem(item,photos){return record(item)&&typeof item.id==='string'&&typeof item.name==='string'&&CATEGORIES.has(item.category)&&typeof item.color==='string'&&typeof item.style==='string'&&typeof item.season==='string'&&(item.representation==null||normalizeRepresentation(item.category,item.representation)!==null)&&(item.photoId===null||typeof item.photoId==='string'&&Object.hasOwn(photos,item.photoId))}
 export function isValidState(state){
  if(!record(state)||state.schemaVersion!==SCHEMA_VERSION||!Number.isSafeInteger(state.revision)||state.revision<0||!Array.isArray(state.wardrobe)||!Array.isArray(state.looks)||!record(state.photos)||!record(state.avatarSettings)||!Array.isArray(state.recovery)||!state.recovery.every(x=>typeof x==='string'))return false;
  if(!Object.values(state.photos).every(isPhoto)||!state.wardrobe.every(x=>recognizedItem(x,state.photos))||new Set(state.wardrobe.map(x=>x.id)).size!==state.wardrobe.length)return false;
@@ -102,6 +103,15 @@ export function withWardrobeItem(state,value,photo=null){
  const next=clone(state),id=itemIdentity(value.id)||uid();if(next.wardrobe.some(x=>x.id===id))throw Error('Identificador de peça duplicado.');
  if(photo&&!isPhoto(photo))throw Error('Formato de foto inválido.');
  const item=itemMetadata(value,id,putPhoto(next,photo));next.wardrobe.unshift(item);return next;
+}
+// Undefined photo means preserve the original. Historical look snapshots are untouched.
+export function withUpdatedWardrobeItem(state,id,value,photo=undefined){
+ const next=clone(state),index=next.wardrobe.findIndex(x=>x.id===id);
+ if(index<0)throw Error('A peça não existe mais no armário.');
+ if(photo!==undefined&&photo!==null&&!isPhoto(photo))throw Error('Formato de foto inválido.');
+ const current=next.wardrobe[index],photoId=photo===undefined?current.photoId:putPhoto(next,photo);
+ next.wardrobe[index]=itemMetadata({...current,...value},id,photoId);
+ return compactPhotos(next);
 }
 export function withoutWardrobeItem(state,id){const next=clone(state);next.wardrobe=next.wardrobe.filter(x=>x.id!==id);return compactPhotos(next)}
 export function withLook(state,ids,name,date=''){

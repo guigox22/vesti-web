@@ -55,3 +55,20 @@
 .wardrobe-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 button:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:700px){.wardrobe-actions{justify-content:flex-start}.storage-status{font-size:12px}}
+
+/* Wardrobe geometry bindings and editing */
+.try-on-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+.try-on-row label{min-width:0}
+.try-on-row select{min-width:0}
+.try-accessory-field{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.try-accessory-field legend{font-size:11px;color:#a3abb9;padding:0 6px;font-weight:700}
+.try-accessories{display:flex;gap:10px 18px;flex-wrap:wrap;font-size:12px;color:#b8bfcb}
+.try-accessories label{display:flex;gap:6px;align-items:center;overflow-wrap:anywhere}
+.outfit-status{font-size:12px;line-height:1.5;color:#b8bfcb;padding-left:18px;margin:10px 0 16px}
+.clothing-info .wardrobe-model{display:block;margin-top:5px;color:#a7c8b1;overflow-wrap:anywhere}
+.clothing-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.clothing-actions .btn{flex:1;white-space:normal}
+#item-representation{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#191d23;color:var(--ink);font:12px 'DM Sans',sans-serif}
+.form-hint,#item-photo-note{font-size:11px;color:#a3abb9;line-height:1.4;margin:0}
+#item-dialog{max-height:calc(100dvh - 36px);overflow:auto}
+@media(max-width:700px){.try-on-row{grid-template-columns:repeat(2,minmax(0,1fr))}.clothing-actions .btn{padding:7px 8px}}
