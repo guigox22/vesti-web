@@ -1,6 +1,13 @@
-# Vesti Web — versão 0.11.0
+# Vesti Web — versão 0.12.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Expressões faciais (0.12.0)
+
+- Nos dois avatares Vesti, piscadas, sorrisos suaves, elevação e movimentos assimétricos das sobrancelhas acontecem em intervalos variados, combinados aos movimentos corporais já existentes.
+- O rosto original é uma malha com olhos e boca incorporados à textura, sem olhos móveis, pálpebras, dentes ou articulação de mandíbula independentes. Subdividimos em memória apenas as duas variantes da cabeça e a malha adjacente do pescoço, preservando UVs e pesos da pele; quatro morph targets localizados aproximam as expressões. Os GLBs e as malhas de roupas originais permanecem **inalterados**.
+- Em **Provador → Ver rosto**, a câmera se aproxima e passa por uma sequência de 12 segundos com piscadas, sorriso e sobrancelhas. **Corpo inteiro** volta à visualização normal. O botão de pausa sincronizado com a tela inicial e a preferência de movimento reduzido do sistema também valem para o rosto.
+- As expressões são estados temporários da prévia, sem alteração nos looks salvos ou nas configurações do personagem. GLBs próprios não recebem a deformação calibrada nos dois modelos Vesti. Não há sincronização labial/fala ou rotação independente dos olhos; serão necessários olhos e boca modelados separadamente para obter realismo maior.
 
 ## Cenário dinâmico e movimentos naturais (0.11.0)
 

@@ -4,6 +4,8 @@ import {planLook,upcomingPlans,plansForEvent} from './calendar-plans.js?v=10';
 import {forecastURL,normalizeForecast,weatherDescription,localDate,nextDates,recommendOutfits} from './recommendations.js?v=11';
 import {environmentFor,sceneLighting,phaseLabel,weatherLabel,environmentIcon} from './environment.js?v=11';
 import {createIdleMotion} from './idle-motion.js?v=11';
+import {createFacialMotion} from './facial-motion.js?v=12';
+import {prepareFace} from './face-geometry.js?v=12';
 import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=08';
 import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=07';
 import {optionsForCategory,representationFor,representationLabel,resolveWardrobeOutfit} from './wardrobe-3d.js?v=06';
@@ -84,9 +86,11 @@ function updateMotionControl(){
  button.setAttribute('aria-pressed',String(paused));
  const label=reducedMotion.matches?'Movimento reduzido pelo sistema':paused?'Retomar movimentos':'Pausar movimentos';
  button.setAttribute('aria-label',label);button.title=label;button.disabled=reducedMotion.matches;
+ const preview=$('#face-motion');preview.setAttribute('aria-pressed',String(paused));preview.title=label;preview.setAttribute('aria-label',label);
+ preview.textContent=reducedMotion.matches?'Movimento reduzido':paused?'Retomar':'Pausar';preview.disabled=reducedMotion.matches||preview.dataset.unavailable==='true';
  stage.dataset.playing=String(!document.hidden&&stageVisible&&document.body.classList.contains('home-active')&&motionAllowed());
 }
-$('#home-motion').onclick=()=>{motionPaused=!motionPaused;updateMotionControl()};
+$('#home-motion').onclick=$('#face-motion').onclick=()=>{motionPaused=!motionPaused;updateMotionControl()};
 reducedMotion.addEventListener('change',updateMotionControl);
 document.addEventListener('visibilitychange',updateMotionControl);
 if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{stageVisible=entry.isIntersecting;updateMotionControl()}).observe(stage);
@@ -119,7 +123,7 @@ function createViewer(containerId,mini=false){
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(Math.max(1,el.clientWidth),Math.max(1,el.clientHeight));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;el.appendChild(renderer.domElement);
  const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1.2,0);controls.minDistance=2.7;controls.maxDistance=8;controls.maxPolarAngle=Math.PI*.87;
  const hemisphere=new THREE.HemisphereLight(0xffffff,0x899486,1.25);scene.add(hemisphere);const key=new THREE.DirectionalLight(0xfff4e8,2.0);key.position.set(3,5,4);scene.add(key);const fill=new THREE.DirectionalLight(0xdce9ff,.65);fill.position.set(-4,2,-3);scene.add(fill);
- let currentModel=null,mixer=null,idleMotion=null,naturalIdle=false,clock=new THREE.Clock(),homeFit={height:2.35,width:1.42};
+ let currentModel=null,mixer=null,idleMotion=null,faceMotion=null,faceFocused=false,naturalIdle=false,clock=new THREE.Clock(),homeFit={height:2.35,width:1.42};
  let visible=true,lightTarget=null;
  if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting}).observe(el);
  const interpolateLights=delta=>{
@@ -130,8 +134,25 @@ function createViewer(containerId,mini=false){
   key.color.lerp(lightTarget.keyColor,a);key.intensity=THREE.MathUtils.lerp(key.intensity,lightTarget.key,a);
   fill.color.lerp(lightTarget.fillColor,a);fill.intensity=THREE.MathUtils.lerp(fill.intensity,lightTarget.fill,a);
  };
+ const updateFaceButton=()=>{
+  if(mini)return;
+  const button=$('#face-focus');button.disabled=!faceMotion;
+  button.textContent=faceFocused?'Corpo inteiro':'Ver rosto';
+  button.setAttribute('aria-pressed',String(faceFocused));
+ };
  const fitCamera=()=>{
   const aspect=camera.aspect||1,tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  if(faceFocused&&currentModel?.userData.vesti?.face){
+   const p=currentModel.userData.vesti.face.profile;
+   currentModel.updateMatrixWorld(true);
+   const target=new THREE.Vector3(0,p.centerY,p.centerZ).applyMatrix4(currentModel.matrixWorld);
+   const height=.34*currentModel.scale.y,width=.26*currentModel.scale.x;
+   const distance=Math.max(.55,height/(2*tan),width/(2*tan*aspect));
+   controls.minDistance=.35;controls.maxDistance=Math.max(8,distance+1);
+   controls.target.copy(target);camera.position.copy(target).add(new THREE.Vector3(0,.015,distance));
+   controls.update();return;
+  }
+  controls.minDistance=2.7;
   if(mini){
    // Fit the normalized body by its actual width and height, not a square.
    // Keep room for scale adjustments and the UI outside the canvas.
@@ -152,14 +173,16 @@ function createViewer(containerId,mini=false){
  const animate=()=>{requestAnimationFrame(animate);const delta=Math.min(.05,clock.getDelta());
   if(document.hidden||!visible||!el.clientWidth||!el.clientHeight||!el.getClientRects().length)return;
   controls.update();interpolateLights(delta);
-  if(motionAllowed()){if(naturalIdle)idleMotion?.update(delta);else if(mixer)mixer.update(delta)}
+  if(motionAllowed()){if(naturalIdle)idleMotion?.update(delta);else if(mixer)mixer.update(delta);if(naturalIdle||faceFocused)faceMotion?.update(delta)}
   renderer.render(scene,camera);
  };animate();
- const api={scene,camera,controls,renderer,root:null,animations:[],resize,reset(){fitCamera()},
+ const api={scene,camera,controls,renderer,root:null,animations:[],resize,reset(){if(faceFocused){faceFocused=false;faceMotion?.setDemo(false);updateFaceButton()}fitCamera()},
+ toggleFace(){if(mini||!faceMotion)return;faceFocused=!faceFocused;faceMotion.setDemo(faceFocused);updateFaceButton();fitCamera()},
+ refreshFace(){if(faceFocused)fitCamera()},
  setAtmosphere(environment){if(!mini)return;const target=sceneLighting(environment);lightTarget={...target,sky:new THREE.Color(target.sky),ground:new THREE.Color(target.ground),keyColor:new THREE.Color(target.keyColor),fillColor:new THREE.Color(target.fillColor)}},
- setIdleEnabled(enabled){naturalIdle=Boolean(enabled&&idleMotion);idleMotion?.reset()},
- setModel(gltf,name){if(currentModel){releaseVesti(currentModel);scene.remove(currentModel)}currentModel=gltf.scene;mixer=null;idleMotion=createIdleMotion(currentModel);naturalIdle=Boolean(idleMotion);api.animations=gltf.animations||[];if(api.animations.length&&!idleMotion)mixer=new THREE.AnimationMixer(currentModel);clock.start();
- currentModel.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);if(!Number.isFinite(max)||max<.00001)throw Error('Modelo sem dimensões válidas');api.baseScale=2.35/max;currentModel.scale.setScalar(api.baseScale);currentModel.userData.vestiBaseScale=api.baseScale;currentModel.position.set(-center.x*api.baseScale,-box.min.y*api.baseScale,-center.z*api.baseScale);scene.add(currentModel);api.root=currentModel;if(mini){homeFit={height:size.y*api.baseScale,width:Math.hypot(size.x,size.z)*api.baseScale};fitCamera()}api.playAnimation('idle');$('#model-name').textContent=name;$('#avatar-status').textContent=name;$('#viewer-loading').style.display='none';},
+ setIdleEnabled(enabled){naturalIdle=Boolean(enabled&&idleMotion);idleMotion?.reset();faceMotion?.reset()},
+ setModel(gltf,name){if(currentModel){releaseVesti(currentModel);scene.remove(currentModel)}currentModel=gltf.scene;mixer=null;idleMotion=createIdleMotion(currentModel);faceMotion=createFacialMotion(currentModel);faceFocused=false;updateFaceButton();naturalIdle=Boolean(idleMotion);api.animations=gltf.animations||[];if(api.animations.length&&!idleMotion)mixer=new THREE.AnimationMixer(currentModel);clock.start();
+ currentModel.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);if(!Number.isFinite(max)||max<.00001)throw Error('Modelo sem dimensões válidas');api.baseScale=2.35/max;currentModel.scale.setScalar(api.baseScale);currentModel.userData.vestiBaseScale=api.baseScale;currentModel.position.set(-center.x*api.baseScale,-box.min.y*api.baseScale,-center.z*api.baseScale);scene.add(currentModel);api.root=currentModel;if(mini)homeFit={height:size.y*api.baseScale,width:Math.hypot(size.x,size.z)*api.baseScale};fitCamera();api.playAnimation('idle');$('#model-name').textContent=name;$('#avatar-status').textContent=name;$('#viewer-loading').style.display='none';},
  playAnimation(name){if(!mixer)return;const clip=api.animations.find(a=>a.name.toLowerCase().includes(name.toLowerCase()));if(!clip)return;mixer.stopAllAction();mixer.clipAction(clip).play();},
 
  };return api
@@ -172,9 +195,11 @@ function showStaticPreview(el,key){
 }
 const mainViewer=createViewer('main-three'),miniViewer=createViewer('mini-three',true);avatarScenes=[mainViewer,miniViewer];
 const hasWebGL=Boolean(mainViewer.renderer);
+if(!hasWebGL){$('#face-motion').dataset.unavailable='true';updateMotionControl()}
 const homeWebGL=hasWebGL&&Boolean(miniViewer.renderer);
 $('#home-reset').disabled=!homeWebGL;
 $('#home-reset').onclick=()=>miniViewer.reset();
+$('#face-focus').onclick=()=>mainViewer.toggleFace?.();
 $('#home-viewer-hint').textContent=homeWebGL?'Arraste para girar · zoom para aproximar':'Prévia estática · WebGL indisponível';
 const ktx2Loader=hasWebGL?new KTX2Loader().setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/").detectSupport(mainViewer.renderer):null;
 const createGLTFLoader=()=>new GLTFLoader().setKTX2Loader(ktx2Loader).setMeshoptDecoder(MeshoptDecoder);
@@ -243,7 +268,7 @@ function syncAvatarControls(){
 }
 function setPreset(key){
  const preset=avatarPresets[key];if(!preset)return;
- const stamp=++generation;selectedPreset=key;$('#avatar-choice').value=key;
+ const stamp=++generation;selectedPreset=key;$('#avatar-choice').value=key;$('#face-focus').disabled=true;
  $('#avatar-status').textContent='Carregando personagem...';$('#home-viewer-hint').textContent=homeWebGL?'Carregando modelo 3D...':'Prévia estática · WebGL indisponível';$('#viewer-loading').style.display='flex';$('#viewer-loading b').textContent='Carregando '+preset.name;$('#viewer-loading small').textContent='Aguarde um instante.';$('#viewer-loading .loader').hidden=false;$('#retry-avatar').hidden=true;
  syncAvatarControls();
  if(!hasWebGL){
@@ -262,7 +287,10 @@ function setPreset(key){
  modelPromises.get(key).then(gltf=>{
   if(stamp!==generation)return;
   const model=prepareVesti(cloneSkinned(gltf.scene)),miniScene=prepareVesti(cloneSkinned(gltf.scene));
-  for(const root of [model,miniScene])setVestiVariants(root,resolveWardrobeOutfit(config(),selectedItems(),itemColor).config);
+  for(const root of [model,miniScene]){
+   setVestiVariants(root,resolveWardrobeOutfit(config(),selectedItems(),itemColor).config);
+   try{prepareFace(root,key,THREE)}catch(err){console.warn('Expressões faciais indisponíveis para este modelo',err)}
+  }
   mainViewer.setModel({scene:model,animations:gltf.animations},preset.name);
   miniViewer.setModel({scene:miniScene,animations:gltf.animations},preset.name);
   loadedPreset=key;$('#home-viewer-hint').textContent=homeWebGL?'Arraste para girar · zoom para aproximar':'Prévia estática · WebGL indisponível';applyCustomization();updateAvatarSettings();playAvatarAnimation($('#animation-choice').value||'idle');
@@ -278,7 +306,7 @@ function playAvatarAnimation(name){
 }
 function updateAvatarSettings(){
  const shape=Number($('#body-shape').value)/100,height=Number($('#height-shape').value)/100;
- if(loadedPreset===selectedPreset){avatarScenes.forEach(v=>{const r=v.root,base=r?.userData.vestiBaseScale;if(base)r.scale.set(base*(1+shape),base*height,base*(1+shape*.7))});miniViewer.reset()}
+ if(loadedPreset===selectedPreset){avatarScenes.forEach(v=>{const r=v.root,base=r?.userData.vestiBaseScale;if(base)r.scale.set(base*(1+shape),base*height,base*(1+shape*.7))});miniViewer.reset();mainViewer.refreshFace?.()}
  $('#body-output').textContent=shape===0?'Padrão':shape<0?'Mais esguio':'Mais largo';$('#height-output').textContent=Math.round(height*100)+'%';
 }
 function restoreAvatarSettings(){
