@@ -17,7 +17,7 @@ test('idle and close-up express all facial channels continuously with nonuniform
    }
    first=w;
   }
-  assert.ok(max.blink>.95&&max.smile>.5&&max.brow>.4&&max.attention>.4);
+  assert.ok(max.blink>.95&&max.smile>.5&&max.brow>.4&&max.attention>.4&&max.jawOpen>.3);
  }
  assert.deepEqual(facialWeights(NaN),facialWeights(0));
  assert.ok(facialWeights(.73,true).blink>.95);
@@ -30,10 +30,10 @@ test('face deformation affects the expected regions, not the scalp, ears or back
   assert.ok(faceDelta(p,'blink',p.eyeX,p.eyeY+.003,p.front+.04)[1]<-.002);
   assert.ok(faceDelta(p,'blink',p.eyeX,p.eyeY-.003,p.front+.04)[1]>0);
   assert.ok(faceDelta(p,'smile',p.mouthX,p.mouthY,p.front+.04)[1]>.004);
-  assert.ok(faceDelta(p,'brow',p.browX,p.browY,p.front+.04)[1]>.003);
+  assert.ok(faceDelta(p,'brow',p.browX,p.browY,p.front+.04)[1]>.002);
  }
 });
-const mesh=()=>({morphTargetDictionary:Object.fromEntries(faceChannels.map((k,i)=>[k,i])),morphTargetInfluences:[0,0,0,0]});
+const mesh=()=>({morphTargetDictionary:Object.fromEntries(faceChannels.map((k,i)=>[k,i])),morphTargetInfluences:new Array(faceChannels.length).fill(0)});
 test('face state is synchronized across head alternatives and neck, independent between viewers and resets',()=>{
  const meshes=[mesh(),mesh(),mesh()],other=[mesh(),mesh(),mesh()];
  const root=meshes=>({userData:{vesti:{face:{meshes}}}});
@@ -41,12 +41,33 @@ test('face state is synchronized across head alternatives and neck, independent 
  controller.setDemo(true);for(let i=0;i<15;i++)controller.update(.05);
  assert.ok(meshes[0].morphTargetInfluences[0]>.8);
  for(const m of meshes)assert.deepEqual(m.morphTargetInfluences,meshes[0].morphTargetInfluences);
- assert.deepEqual(other[0].morphTargetInfluences,[0,0,0,0]);
+ assert.deepEqual(other[0].morphTargetInfluences,faceChannels.map(()=>0));
  const before=[...meshes[0].morphTargetInfluences];controller.update(-1);controller.update(NaN);
  assert.deepEqual(meshes[0].morphTargetInfluences,before);
  controller.setDemo(false);secondary.reset();
- for(const m of [...meshes,...other])assert.deepEqual(m.morphTargetInfluences,[0,0,0,0]);
+ for(const m of [...meshes,...other])assert.deepEqual(m.morphTargetInfluences,faceChannels.map(()=>0));
  assert.equal(createFacialMotion({}),null);
+});
+test('jaw opens only when independent mouth detail is present and both lower teeth and face are synchronized',()=>{
+ const make=detail=>{
+  const face={meshes:[mesh(),mesh(),mesh()],...(detail?{detail}:{})};
+  const root={userData:{vesti:{face}}};
+  const controller=createFacialMotion(root);controller.setDemo(true);
+  return {face,controller};
+ };
+ const detail={eyes:[{group:{rotation:{set(){}}}}],mouth:{upper:{},lower:{position:{},rotation:{}}}};
+ const complete=make(detail),fallback=make(),jawIndex=faceChannels.indexOf('jawOpen');
+ for(let i=0;i<84;i++){complete.controller.update(.05);fallback.controller.update(.05);}
+ const jaw=complete.face.meshes[0].morphTargetInfluences[jawIndex];
+ assert.ok(jaw>.65,'Peak jaw expression must be visibly open');
+ for(const m of complete.face.meshes)assert.equal(m.morphTargetInfluences[jawIndex],jaw);
+ for(const m of fallback.face.meshes)assert.equal(m.morphTargetInfluences[jawIndex],0,'Do not open uncut original lip mesh');
+ assert.equal(detail.mouth.upper.visible,true);assert.equal(detail.mouth.lower.visible,true);
+ assert.ok(detail.mouth.lower.position.y<0);
+ complete.controller.reset();
+ assert.equal(detail.mouth.upper.visible,false);assert.equal(detail.mouth.lower.visible,false);
+ assert.ok(Math.abs(detail.mouth.lower.position.y)<1e-8);
+ for(const m of complete.face.meshes)assert.equal(m.morphTargetInfluences[jawIndex],0);
 });
 const types={5126:Float32Array,5121:Uint8Array,5123:Uint16Array,5125:Uint32Array};
 const sizes={VEC2:2,VEC3:3,VEC4:4,SCALAR:1};

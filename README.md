@@ -1,6 +1,14 @@
-# Vesti Web — versão 0.12.0
+# Vesti Web — versão 0.13.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Editor facial (0.13.0)
+
+- Em **Provador → Ver rosto e editar** ou **Personalizar rosto**, aproxime a câmera e altere 16 parâmetros, agrupados por formato do rosto, olhos, nariz, boca/lábios e sobrancelhas. O penteado e a cor do cabelo continuam disponíveis. O controle **Corpo inteiro** volta ao provador; **Restaurar rosto** redefine as proporções faciais. Em telas pequenas, a prévia permanece visível enquanto os controles são percorridos.
+- Os ajustes geram morph targets locais nos dois modelos Vesti, preservando as texturas originais, os pesos de pele e a continuidade entre cabeça e pescoço. As amplitudes são conservadoras porque os GLBs originais não foram produzidos com topologia facial de alta definição. Não é uma reconstrução biométrica ou reprodução fiel de uma fotografia.
+- Os olhos têm globos e íris texturizadas independentes, com cinco opções de cor além do castanho padrão e pequenos movimentos coordenados. Uma abertura recortada na malha recebe uma cavidade oral e duas arcadas dentárias recessadas; uma deformação ponderada da parte inferior do rosto simula o movimento da mandíbula. As pálpebras e os lábios ainda pertencem à superfície original, sem um rig dedicado. Se a geometria adicional não puder ser preparada, o editor permanece disponível para proporções, sem cor de olhos nem abertura de mandíbula.
+- **Salvar** guarda as escolhas de cada avatar, usando o armazenamento existente (local ou nuvem quando configurada); os novos looks incluem as proporções e cores faciais. Looks antigos continuam compatíveis, com rosto neutro. A ativação de Supabase segue pendente. O editor facial exige WebGL e um dos dois avatares Vesti; modelos GLB próprios não recebem ajustes calibrados.
+- Referências de desenvolvimento: [anatomia facial](https://www.ncbi.nlm.nih.gov/books/NBK551530/), [morph targets no Blender](https://docs.blender.org/manual/en/latest/animation/shape_keys/introduction.html), [rig facial e estruturas independentes no MetaHuman](https://dev.epicgames.com/documentation/metahuman/metahuman-dna-rig-definition-and-rig-operation). Para uma futura cabeça fotorealista, é necessário um modelo com topologia facial dedicada, pálpebras, olhos, boca e mandíbula detalhados, texturas e rig compatíveis com a web.
 
 ## Expressões faciais (0.12.0)
 

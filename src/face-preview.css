@@ -1,7 +1,68 @@
-/* Controls stay within the provador and do not cover the immersive home avatar. */
+/* This stylesheet is scoped to the provador; the immersive home stays intact. */
 #page-provador .viewer-footer{align-items:center;flex-wrap:wrap;gap:8px}
 .face-preview-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.face-preview-actions button{min-height:36px}
+.face-preview-actions button{min-height:36px;font-size:11px}
 .face-preview-actions button[aria-pressed="true"]{background:var(--mint);border-color:var(--green)}
 .face-preview-actions button:disabled{opacity:.45;cursor:not-allowed}
-@media(max-width:700px){.face-preview-actions{width:100%}.face-preview-actions button{flex:1;min-height:44px}}
+#save-face{display:none}
+.face-editing #save-face{display:inline-flex;min-height:36px}
+
+/* Keep the face preview beside the controls or pinned above them on a phone. */
+#open-face-editor{margin:14px 0 0;min-height:44px;font-size:12px}
+#open-face-editor:disabled{opacity:.45;cursor:not-allowed}
+#face-focus:not(:disabled){border-color:var(--green);color:var(--green)}
+.face-editing .body-edit-control,
+.face-editing .wardrobe-edit-controls,
+.face-editing .avatar-general-actions,
+.face-editing .try-on-editor{display:none}
+.face-editing .viewer-card{position:sticky;top:max(12px,env(safe-area-inset-top,0px));align-self:start}
+.face-editing #main-three{height:clamp(350px,54vh,620px)}
+.face-editor[hidden],#open-face-editor[hidden]{display:none!important}
+.face-editor{margin:22px 0 4px;border-top:1px solid var(--line);padding-top:18px;min-width:0}
+.face-editor-heading{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.face-editor-heading h4{font-size:15px;margin:0 0 5px;color:var(--ink,#edf1f5)}
+.face-editor-heading p{font-size:12px;line-height:1.5;color:var(--muted);margin:0;max-width:210px}
+.face-editor-heading button{min-height:44px;flex-shrink:0}
+.face-group{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:#13171c;overflow:hidden}
+.face-group summary{min-height:44px;font-size:13px;font-weight:700;padding:14px 12px;cursor:pointer;color:var(--ink,#e7eaee);list-style:none;display:flex;align-items:center;justify-content:space-between}
+.face-group summary::-webkit-details-marker{display:none}
+.face-group summary::after{content:'+';font-size:16px;font-weight:400;color:var(--green)}
+.face-group[open] summary::after{content:'−'}
+.face-group[open] summary{border-bottom:1px solid var(--line)}
+.face-field{padding:12px 12px 10px;min-width:0}
+.face-field+.face-field{border-top:1px solid #ffffff08}
+.face-field label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;line-height:1.4;color:var(--ink,#e7eaee)}
+.face-field output{font-size:11px;font-variant-numeric:tabular-nums;color:var(--green);min-width:45px;text-align:right;flex:none}
+.face-field input{display:block;width:100%;height:30px;margin:3px 0;accent-color:var(--green);cursor:pointer}
+.face-range-labels{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}
+.face-eye-color{margin:14px 12px}
+.face-eye-color select{width:100%;min-height:44px;border:1px solid var(--line);padding:8px 10px;border-radius:8px;background:var(--white,#191d23);color:var(--ink,#e7eaee);font-size:13px}
+.face-editor .config-note,#face-detail-status{font-size:11px;line-height:1.5}
+.face-group summary:focus-visible{outline:2px solid var(--green);outline-offset:-3px}
+.face-field input:focus-visible,.face-eye-color select:focus-visible,
+.face-preview-actions button:focus-visible,#open-face-editor:focus-visible,#reset-face:focus-visible{outline:2px solid #81dbff;outline-offset:2px}
+.face-editing .vesti-color-row select,.face-editing .vesti-swatch-label input{min-height:44px}
+
+/* Keep a usable area for the editor between the sticky viewer and bottom dock. */
+@media(max-width:850px){
+ .face-editing .viewer-card{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;background:var(--white,#191d23);box-shadow:0 8px 18px #0007}
+ .face-editing #main-three{height:clamp(130px,32dvh,300px)}
+ .face-editing .viewer-top{padding:8px 12px}
+ .face-editing .viewer-top .viewer-actions{display:none}
+ .face-editing .viewer-footer{padding:6px 10px}
+ .face-editing .viewer-footer>span{display:none}
+ .face-editing .face-preview-actions{width:100%;flex-wrap:nowrap}
+ .face-editing .face-preview-actions button{flex:1;min-height:44px;padding:8px 5px;white-space:normal;min-width:0}
+ .face-field{padding:14px 12px}
+ .face-field input{height:44px;margin:0}
+ .face-eye-color select{font-size:16px}
+}
+@media(max-width:700px){
+ .face-preview-actions{width:100%}
+ .face-preview-actions button{flex:1;min-height:44px}
+}
+@media(max-height:500px) and (orientation:landscape) and (min-width:560px){
+ .face-editing .fitting-grid{grid-template-columns:minmax(0,.95fr) minmax(255px,1.05fr)}
+ .face-editing #main-three{height:clamp(120px,45dvh,220px)}
+ .face-editing .viewer-card{top:env(safe-area-inset-top,0px)}
+}

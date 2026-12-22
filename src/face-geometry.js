@@ -1,4 +1,5 @@
-import {faceChannels,faceDelta,faceProfiles} from './facial-motion.js?v=12';
+import {faceSliderKeys,faceCustomDelta} from './face-customization.js?v=13';
+import {faceChannels,faceDelta,faceProfiles} from './facial-motion.js?v=13';
 
 // Subdivide only the three existing face/neck meshes to give the scanned
 // texture enough vertices for localized eyelid and lip movement. No new
@@ -62,6 +63,11 @@ function geometryFor(original,profile,THREE){
   for(let i=0;i<position.count;i++)deltas.set(faceDelta(profile,name,position.getX(i),position.getY(i),position.getZ(i)),i*3);
   const attribute=new THREE.BufferAttribute(deltas,3);attribute.name=name;return attribute;
  });
+  for(const key of faceSliderKeys){
+  const deltas=new Float32Array(position.count*3);
+  for(let i=0;i<position.count;i++)deltas.set(faceCustomDelta(profile,key,position.getX(i),position.getY(i),position.getZ(i)),i*3);
+  const attribute=new THREE.BufferAttribute(deltas,3);attribute.name='custom_'+key;geometry.morphAttributes.position.push(attribute);
+ }
  geometry.computeBoundingBox();geometry.computeBoundingSphere();
  variants.set(profile,geometry);
  return geometry;

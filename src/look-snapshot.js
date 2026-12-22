@@ -1,8 +1,9 @@
+import {canonicalFace,compactFace} from './face-customization.js?v=13';
 // Versioned look appearance. Compatible only with the bundled Vesti geometry revision.
-import {variantPalette,variantSlots,accessoryOptions,isHex,itemColor} from './avatar-config.js?v=07';
-import {resolveWardrobeOutfit} from './wardrobe-3d.js?v=06';
+import {variantPalette,variantSlots,accessoryOptions,isHex,itemColor} from './avatar-config.js?v=13';
+import {resolveWardrobeOutfit} from './wardrobe-3d.js?v=13';
 
-export const LOOK_VERSION=1, MODEL_REVISION='vesti-avatar-01-v05';
+export const LOOK_VERSION=2, LEGACY_LOOK_VERSION=1, MODEL_REVISION='vesti-avatar-01-v05';
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const validPreset=preset=>preset==='vesti'||preset==='vesti_female';
 function canonicalConfig(preset,value){
@@ -18,6 +19,8 @@ function canonicalConfig(preset,value){
  if(value.accessories.some(x=>!accessoryOptions.includes(x))||new Set(value.accessories).size!==value.accessories.length)return null;
  result.accessories=accessoryOptions.filter(x=>value.accessories.includes(x));
  result.colors={};for(const slot of variantSlots)if(Object.hasOwn(value.colors,slot))result.colors[slot]=value.colors[slot].toLowerCase();
+ const face=canonicalFace(value.face);if(!face)return null;
+ const nonNeutral=compactFace(face);if(nonNeutral)result.face=nonNeutral;
  return result;
 }
 function slider(value,min,max){
@@ -42,16 +45,16 @@ export function createLookAppearance(settings,items){
  if(!manual||shape===null||height===null||!['idle','vesti_pose'].includes(animation)||!selectableItems(items))throw Error('Configuração de personagem incompatível com um look completo.');
  const effective=canonicalConfig(preset,resolveWardrobeOutfit(manual,items,itemColor).config);
  if(!effective)throw Error('Combinação 3D inválida.');
- return {version:LOOK_VERSION,modelRevision:MODEL_REVISION,preset,shape,height,animation,manual,effective};
+ return {version:manual.face?LOOK_VERSION:LEGACY_LOOK_VERSION,modelRevision:MODEL_REVISION,preset,shape,height,animation,manual,effective};
 }
 // Old/unknown/inconsistent appearance never blocks the library: its historical
 // pieces remain usable. Exact restoration is only advertised after verification.
 export function verifiedAppearance(look){
  const a=look?.appearance;
- if(!record(a)||a.version!==LOOK_VERSION||a.modelRevision!==MODEL_REVISION)return null;
+ if(!record(a)||![LEGACY_LOOK_VERSION,LOOK_VERSION].includes(a.version)||a.modelRevision!==MODEL_REVISION)return null;
  try{
   const rebuilt=createLookAppearance(a,look.items),saved=canonicalConfig(a.preset,a.effective);
-  if(!saved||JSON.stringify(rebuilt.effective)!==JSON.stringify(saved))return null;
+  if(!saved||rebuilt.version!==a.version||JSON.stringify(rebuilt.effective)!==JSON.stringify(saved))return null;
   return rebuilt;
  }catch{return null}
 }

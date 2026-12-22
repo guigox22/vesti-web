@@ -1,3 +1,4 @@
+import {compactFace} from './face-customization.js?v=13';
 // Pure avatar catalog and configuration helpers (no WebGL dependency).
 export const basePalette=Object.freeze({top:'#ccc6bb',bottom:'#697d8c',footwear:'#946035'});
 export const variantPalette=Object.freeze({
@@ -19,6 +20,7 @@ export function sanitizeCustomization(preset,data){
  }
  if(result.hair==='original'&&result.colors.hair)result.hair='short';
  result.accessories=accessoryOptions.filter(option=>Array.isArray(data?.accessories)&&data.accessories.includes(option));
+ const face=compactFace(data?.face);if(face)result.face=face;
  return result;
 }
 const namedColors=Object.freeze({

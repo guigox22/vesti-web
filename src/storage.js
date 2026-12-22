@@ -1,5 +1,6 @@
-import {normalizeRepresentation} from './wardrobe-3d.js?v=06';
-import {createLookAppearance} from './look-snapshot.js?v=07';
+import {compactFace} from './face-customization.js?v=13';
+import {normalizeRepresentation} from './wardrobe-3d.js?v=13';
+import {createLookAppearance} from './look-snapshot.js?v=13';
 // Vesti 0.6.0: versioned local persistence, independent from the UI/Three.js.
 // The three legacy localStorage keys are read once; never overwritten automatically.
 export const DB_NAME='vesti-local', DB_VERSION=1, SCHEMA_VERSION=1;
@@ -22,7 +23,7 @@ function normalizeSettings(value){
  if(!record(value))return {};
  const clamp=(v,lo,hi,fallback)=>typeof v==='number'||typeof v==='string'&&v.trim()!==''?Number.isFinite(Number(v))?String(Math.min(hi,Math.max(lo,Number(v)))):fallback:fallback;
  const customizations={};
- for(const k of PRESETS){const c=value.customizations?.[k];if(!record(c))continue;const sanitized={colors:normalizeColors(c.colors),accessories:Array.isArray(c.accessories)?c.accessories.filter(x=>typeof x==='string'):[]};for(const slot of keys)if(typeof c[slot]==='string')sanitized[slot]=c[slot];customizations[k]=sanitized}
+ for(const k of PRESETS){const c=value.customizations?.[k];if(!record(c))continue;const sanitized={colors:normalizeColors(c.colors),accessories:Array.isArray(c.accessories)?c.accessories.filter(x=>typeof x==='string'):[]};for(const slot of keys)if(typeof c[slot]==='string')sanitized[slot]=c[slot];const face=compactFace(c.face);if(face)sanitized.face=face;customizations[k]=sanitized}
  return {build:'0.6.0',preset:['feminino','vesti_female'].includes(value.preset)?'vesti_female':'vesti',shape:clamp(value.shape,-8,8,'0'),height:clamp(value.height,90,110,'100'),animation:value.animation==='vesti_pose'?'vesti_pose':'idle',customizations,outfitColors:normalizeColors(value.outfitColors)};
 }
 function parse(raw,label,issues){
