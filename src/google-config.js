@@ -1,4 +1,1 @@
-// OAuth Client ID público, criado para aplicação Web no Google Cloud Console.
-// Cadastre a origem do site (ex.: https://guigox22.github.io) no cliente OAuth.
-// O Client ID é identificador público; não coloque client_secret neste projeto.
-window.VESTI_GOOGLE_CLIENT_ID = '';
+// OAuth Client ID público da aplicação Web Vesti no Google Cloud.\nwindow.VESTI_GOOGLE_CLIENT_ID = '258757702973-m4m6iq6odrcjh70ou04qbsnmpksqlvsb.apps.googleusercontent.com';
