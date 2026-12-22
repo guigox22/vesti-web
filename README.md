@@ -79,3 +79,6 @@ O site publicado é público na internet. O catálogo e as fotos de referência 
 4. Publique novamente. O usuário escolhe a conta e consente com o login Google; o Vesti mostra nome e e-mail no navegador.
 
 Para autenticação de verdade com sessão, dados sincronizados e acesso a APIs Google, o Vesti precisa de backend e validação do token. O login de perfil acima sozinho não protege dados nem cria contas persistentes.
+
+### Compatibilidade WebGL
+Se o navegador não conseguir criar um contexto WebGL, o app continua funcionando com prévia estática do avatar padrão, controles de configuração e salvamento local. As mudanças não são exibidas nessa prévia; a renderização e customização visual exigem WebGL.

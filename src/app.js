@@ -20,7 +20,13 @@ $$('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.p
 function createViewer(containerId,mini=false){
  const el=$('#'+containerId),scene=new THREE.Scene();scene.background=null;
  const camera=new THREE.PerspectiveCamera(32,Math.max(1,el.clientWidth)/Math.max(1,el.clientHeight),.1,100);camera.position.set(0,1.5,5.2);
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(Math.max(1,el.clientWidth),Math.max(1,el.clientHeight));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;el.appendChild(renderer.domElement);
+ let renderer;
+ try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})}
+ catch(err){
+  console.warn('WebGL indisponível neste visualizador',err);
+  return {renderer:null,root:null,animations:[],resize(){},reset(){},playAnimation(){},setModel(_gltf,name){showStaticPreview(el,name.includes('Feminino')?'vesti_female':'vesti')}};
+ }
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(Math.max(1,el.clientWidth),Math.max(1,el.clientHeight));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;el.appendChild(renderer.domElement);
  const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1.2,0);controls.minDistance=2.7;controls.maxDistance=8;controls.maxPolarAngle=Math.PI*.87;
  scene.add(new THREE.HemisphereLight(0xffffff,0x899486,1.25));const key=new THREE.DirectionalLight(0xfff4e8,2.0);key.position.set(3,5,4);scene.add(key);const fill=new THREE.DirectionalLight(0xdce9ff,.65);fill.position.set(-4,2,-3);scene.add(fill);
  let currentModel=null,mixer=null,clock=new THREE.Clock();
@@ -35,8 +41,15 @@ function createViewer(containerId,mini=false){
 
  };return api
 }
+function showStaticPreview(el,key){
+ let img=el.querySelector('.static-avatar-preview');
+ if(!img){img=document.createElement('img');img.className='static-avatar-preview';el.appendChild(img)}
+ img.src=new URL('../modelagem/'+(key==='vesti_female'?'vesti_avatar_01_feminino_preview.png':'vesti_avatar_01_preview.png'),import.meta.url).href;
+ img.alt='Prévia estática do avatar padrão, sem as personalizações';
+}
 const mainViewer=createViewer('main-three'),miniViewer=createViewer('mini-three',true);avatarScenes=[mainViewer,miniViewer];
-const ktx2Loader=new KTX2Loader().setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/").detectSupport(mainViewer.renderer);
+const hasWebGL=Boolean(mainViewer.renderer);
+const ktx2Loader=hasWebGL?new KTX2Loader().setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/").detectSupport(mainViewer.renderer):null;
 const createGLTFLoader=()=>new GLTFLoader().setKTX2Loader(ktx2Loader).setMeshoptDecoder(MeshoptDecoder);
 const avatarPresets={
  vesti:{name:'Vesti Avatar 01 · Masculino',file:'vesti_avatar_01.glb'},
@@ -72,8 +85,9 @@ function syncAvatarControls(){
  $('#vesti-clothing-options').hidden=!bundled;
  $('#vesti-choice-hair').options[0].hidden=selectedPreset==='vesti_female';
  $('#vesti-choice-hair').options[0].disabled=selectedPreset==='vesti_female';
- $('#animation-choice').options[1].disabled=!bundled;
- if(!bundled)$('#animation-choice').value='idle';
+ $('#animation-choice').options[1].disabled=!bundled||!hasWebGL;
+ $('#animation-choice').disabled=!hasWebGL;
+ if(!bundled||!hasWebGL)$('#animation-choice').value='idle';
  $('#try-note').textContent=bundled?'Escolha o modelo das roupas 3D acima. As cores do armário têm prioridade; as fotos não são convertidas em peças 3D.':'Para vestir uma peça 3D diferente, é necessário um modelo de roupa compatível com o avatar importado.';
  applyCustomization();
 }
@@ -82,6 +96,14 @@ function setPreset(key){
  const stamp=++generation;selectedPreset=key;$('#avatar-choice').value=key;
  $('#avatar-status').textContent='Carregando personagem...';$('#viewer-loading').style.display='flex';$('#viewer-loading b').textContent='Carregando '+preset.name;$('#viewer-loading small').textContent='Aguarde um instante.';$('#viewer-loading .loader').hidden=false;$('#retry-avatar').hidden=true;
  syncAvatarControls();
+ if(!hasWebGL){
+  loadedPreset=key;
+  for(const container of ['#main-three','#mini-three'])showStaticPreview($(container),key);
+  $('#viewer-loading').style.display='none';$('#model-name').textContent=preset.name;$('#avatar-status').textContent=preset.name+' · prévia estática';
+  $('#viewer-mode').textContent='WEBGL INDISPONÍVEL';$('#viewer-hint').textContent='Prévia do avatar padrão';$('#viewer-footer-hint').textContent='Prévia estática';$('#webgl-note').hidden=false;
+  $('#reset-view').disabled=true;$('#model-file').disabled=true;$('#model-file').closest('label').classList.add('is-disabled');
+  updateAvatarSettings();return;
+ }
  if(!modelPromises.has(key)){
   const url=new URL('./assets/'+preset.file,import.meta.url);url.searchParams.set('v','05');
   const promise=Promise.all([createGLTFLoader().loadAsync(url.href),loadVestiTints()]).then(([model])=>model).catch(err=>{modelPromises.delete(key);throw err});
@@ -140,7 +162,7 @@ Object.values(garmentSlots).forEach(id=>$(id).addEventListener('change',applyOut
 ['body-shape','height-shape'].forEach(id=>document.getElementById(id).addEventListener('input',updateAvatarSettings));
 $('#animation-choice').addEventListener('change',e=>playAvatarAnimation(e.target.value));
 $('#model-file').addEventListener('change',e=>{
- const file=e.target.files?.[0];if(!file)return;
+ const file=e.target.files?.[0];if(!file||!hasWebGL)return;
  if(!file.name.toLowerCase().endsWith('.glb')){toast('Selecione um arquivo GLB com texturas incorporadas.');return}
  const stamp=++generation,url=URL.createObjectURL(file);e.target.value='';
  createGLTFLoader().load(url,gltf=>{

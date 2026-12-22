@@ -43,3 +43,7 @@
 .accessory-grid input{width:17px;height:17px;margin:0;accent-color:#39b5ed;flex:none}
 .accessory-grid label:has(input:checked){border-color:#39b5ed;background:rgba(57,181,237,.09)}
 @media(max-width:700px){.vesti-variant-select select{min-height:44px;font-size:16px}.vesti-color-row .vesti-swatch-label input{height:44px}.accessory-grid label{min-height:44px}.control-group select{min-height:44px;font-size:16px}}
+.static-avatar-preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#1e2932;z-index:2}
+#viewer-loading #retry-avatar{pointer-events:auto}
+.upload-model.is-disabled{opacity:.5;cursor:not-allowed}
+#webgl-note{font-size:11px;line-height:1.6;margin:12px 0}
