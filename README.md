@@ -1,6 +1,14 @@
-# Vesti Web — versão 0.8.0
+# Vesti Web — versão 0.9.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Sugestões inteligentes para vestir (0.9.0)
+Na tela inicial, toque no clima ou role para **O que vestir?**. Selecione um dos próximos sete dias e a ocasião (dia a dia, trabalho, festa, passeio ou esporte).
+
+- A previsão Open-Meteo informa temperatura atual, sensação, mínima/máxima, código da condição e chance máxima de precipitação do dia; esta última não significa chuva o dia inteiro. São Paulo é a referência inicial explícita. **Usar minha localização** solicita permissão do navegador e transmite coordenadas arredondadas (duas casas decimais) somente para consultar a previsão; nenhum dado do guarda-roupa é enviado ao serviço. **Atualizar** repete a consulta. Se indisponível, as sugestões continuam por ocasião, sem simular clima.
+- O ranking local usa estação, estilo e variante 3D cadastrados nas peças, com uma ponderação de temperatura e um pequeno desempate por cores neutras. Até três alternativas diferentes, um item por grupo essencial (parte de cima **ou** agasalho, parte de baixo, calçado) e, quando há equivalente relevante, um acessório opcional. Não inventa roupas. Indica os grupos faltantes e peças sem equivalente 3D. Não determina tecido, isolamento, impermeabilidade, dress code ou caimento; não há sobreposição de roupas no avatar atual. Em caso de chuva, orienta a considerar proteção adequada.
+- **Experimentar no avatar** substitui a seleção de peças do provador sem alterar os snapshots existentes. Personalizações manuais continuam disponíveis e peças não vinculadas não mudam a geometria. Ao salvar um look completo, a data escolhida fica pré-preenchida e pode ser alterada.
+- Funciona em modo local e com o adaptador de conta já preparado, sem mudança no documento de dados, no banco ou no login. O plano de nuvem continua pendente de provisionamento. As recomendações são heurísticas, não IA generativa nem análise de fotos.
 
 ## Conta Google e armazenamento em nuvem (0.8.0 — integração preparada)
 

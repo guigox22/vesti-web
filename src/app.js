@@ -1,4 +1,5 @@
 import './google-config.js';
+import {forecastURL,normalizeForecast,weatherDescription,localDate,nextDates,recommendOutfits} from './recommendations.js?v=09';
 import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=08';
 import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=07';
 import {optionsForCategory,representationFor,representationLabel,resolveWardrobeOutfit} from './wardrobe-3d.js?v=06';
@@ -64,7 +65,7 @@ function navigate(page){
 }
 $$('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
 $$('[data-open]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.open)));
-$('#open-today').onclick=()=>$('#daily-overview').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+$('#open-today').onclick=()=>{if(!document.body.classList.contains('home-active'))navigate('inicio');requestAnimationFrame(()=>$('#daily-overview').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}))};
 const accountMenu=$('#account-menu');
 document.addEventListener('pointerdown',e=>{if(accountMenu.open&&!accountMenu.contains(e.target))accountMenu.open=false});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&accountMenu.open){accountMenu.open=false;accountMenu.querySelector('summary').focus()}});
@@ -135,7 +136,7 @@ const config=()=>customizations[selectedPreset];
 function selectionIds(){return [...Object.values(garmentSlots).map(id=>$(id).value),...$$('[data-try-accessory]:checked').map(el=>el.value)].filter(Boolean)}
 // Saved pieces have independent session keys. Old IDs can equal a live item
 // whose shape, color, name or photo has changed since the look was saved.
-let archivedEntries=new Map(),lookContext=null;
+let archivedEntries=new Map(),lookContext=null,suggestedDate="";
 function currentEntries(){return wardrobe.map(item=>({key:item.id,item,historical:false}))}
 function selectedEntries(){
  return selectionIds().flatMap(id=>{
@@ -334,10 +335,11 @@ function renderWardrobe(){
  $$('[data-remove]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{if(await persistChange(current=>withoutWardrobeItem(current,b.dataset.remove))){renderWardrobe();toast('Peça removida')}}finally{b.disabled=false}});
  $$('[data-edit]').forEach(b=>b.onclick=()=>{const item=wardrobe.find(x=>x.id===b.dataset.edit);if(item)openDialog(item)});
  $$('[data-try]').forEach(b=>b.onclick=()=>tryItem(b.dataset.try));
- populateTryOn()
+ populateTryOn();renderRecommendations()
 }
 function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function tryItem(id){
+ suggestedDate='';
  const item=wardrobe.find(x=>x.id===id);if(!item)return;
  if(Object.hasOwn(garmentSlots,item.category)){
   $(garmentSlots[item.category]).value=id;
@@ -384,6 +386,7 @@ function geometrySummary(appearance){
 }
 function formatLookDate(date){return typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date||''}
 function restoreLook(id){
+ suggestedDate='';
  const look=savedLooks.find(x=>x.id===id);if(!look)return;
  const appearance=verifiedAppearance(look);
  if(!appearance&&!look.items.length){toast('Este look não possui peças ou uma configuração recuperável.');return}
@@ -427,7 +430,8 @@ $('#save-combination').onclick=$('#save-look-top').onclick=()=>{
  try{
   const settings=currentLookSettings(),entries=structuredClone(selectedEntries()),appearance=createLookAppearance(settings,entries.map(entry=>entry.item));
   pendingLook={settings,entries};lookForm.reset();showLookError();
-  $('#look-name').value='Look '+new Date().toLocaleDateString('pt-BR');
+  $('#look-name').value='Look '+(suggestedDate?formatLookDate(suggestedDate):new Date().toLocaleDateString('pt-BR'));
+  $('#look-date').value=suggestedDate;
   $('#look-save-summary').textContent=avatarPresets[appearance.preset].name+' · '+geometrySummary(appearance)+(entries.length?' · '+entries.length+' peça(s) do armário':' · personalização sem peças cadastradas');
   lookDialog.showModal();
  }catch(err){toast(err.message||'Não foi possível preparar este look.')}
@@ -446,10 +450,93 @@ lookForm.addEventListener('submit',async e=>{
  }finally{lookSaving=false;buttons.forEach(b=>b.disabled=false)}
 });
 
-// Weather: Open-Meteo live forecast, browser geolocation optional, São Paulo fallback.
-async function weather(){try{let lat=-23.5505,lon=-46.6333;try{const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:2500}));lat=p.coords.latitude;lon=p.coords.longitude;$('#weather-city').textContent='Sua localização'}catch{}const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`);if(!r.ok)throw Error('weather');const d=await r.json(),c=d.current,code=c.weather_code;let desc=code>=95?'Tempestade':code>=80?'Pancadas de chuva':code>=61?'Chuva':code>=51?'Garoa':code>=3?'Nublado':c.apparent_temperature>=29?'Quente e aberto':c.apparent_temperature<=17?'Fresco':'Parcialmente ensolarado';const temp=Math.round(c.temperature_2m)+'°';$('#today-temp').textContent=temp;$('#mini-temp').textContent=temp;$('#today-weather').textContent=desc+' • sensação '+Math.round(c.apparent_temperature)+'°';$('#mini-weather').textContent=desc;$('#date-label').textContent=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()).toUpperCase()}catch{$('#today-weather').textContent='Clima indisponível';$('#mini-weather').textContent='Sem conexão'}}
+// Weather and recommendations. Only the optional geographic coordinates go to
+// Open-Meteo; matching is performed locally on the confirmed wardrobe snapshot.
+const referenceLocation={latitude:-23.5505,longitude:-46.6333,label:'São Paulo, SP · referência'};
+let weatherLocation=referenceLocation,forecast=null,weatherPending=false,weatherRequest=0,weatherController=null;
+const daySelect=$('#recommendation-date'),occasionSelect=$('#recommendation-occasion');
+function updateForecastDates(){
+ const old=daySelect.value,first=forecast?.days[0]?.date||localDate(),dates=nextDates(first);
+ daySelect.replaceChildren(...dates.map((date,index)=>new Option((index===0?'Hoje':index===1?'Amanhã':new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z')))+' · '+date.slice(8,10)+'/'+date.slice(5,7),date)));
+ if(dates.includes(old))daySelect.value=old;
+}
+function showForecastSummary(){
+ const day=forecast?.days.find(d=>d.date===daySelect.value),current=forecast?.current;
+ $('#forecast-range').textContent=day?Math.round(day.min)+'° / '+Math.round(day.max)+'°C':weatherPending?'Consultando previsão…':'Previsão indisponível';
+ $('#forecast-condition').textContent=day?weatherDescription(day.code)+' · '+(day.rain===null?'Chance de chuva não informada':Math.round(day.rain)+'% de chance máxima de chuva'):'';
+ $('#today-temp').textContent=$('#mini-temp').textContent=current?Math.round(current.temp)+'°':forecast?.days[0]?Math.round(forecast.days[0].max)+'°':'--°';
+ const nowDescription=current?weatherDescription(current.code)+(current.feels===null?'':' · sensação '+Math.round(current.feels)+'°'):forecast?.days[0]?'Máxima prevista · '+weatherDescription(forecast.days[0].code):weatherPending?'Buscando previsão…':'Clima indisponível';
+ $('#today-weather').textContent=nowDescription;$('#mini-weather').textContent=current?weatherDescription(current.code):forecast?.days[0]?'Máxima prevista':weatherPending?'Consultando clima':'Sem previsão';
+ $('#weather-symbol-large').textContent=current?.code===0?'☀':[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(current?.code)?'☂':'☁';
+ return day;
+}
+function tryRecommendation(items,date){
+ if(items.some(item=>!wardrobe.some(current=>current.id===item.id))){renderRecommendations();toast('O armário foi alterado; escolha uma sugestão atualizada.');return}
+ archivedEntries=new Map();lookContext=null;suggestedDate=date;
+ populateTryOn(items.map(item=>item.id),false);
+ if(!config())setPreset($('#avatar-choice').value==='vesti_female'?'vesti_female':'vesti');
+ else applyCustomization();
+ navigate('provador');toast('Sugestão aplicada. Ajuste como quiser e salve o look.');
+}
+function renderRecommendations(){
+ const day=showForecastSummary(),result=recommendOutfits(wardrobe,day,occasionSelect.value),grid=$('#recommendation-grid');
+ $('#forecast-tip').textContent=result.climate.text;grid.replaceChildren();
+ if(!result.outfits.length){
+  const empty=document.createElement('div');empty.className='recommendation-empty';
+  const title=document.createElement('b');title.textContent='Monte seu guarda-roupa';
+  const description=document.createElement('p');description.textContent='Cadastre partes de cima, partes de baixo e calçados para receber combinações com o que você já tem.';
+  empty.append(title,description,makeButton('Cadastrar peças',()=>navigate('armario'),true));grid.append(empty);return;
+ }
+ for(const [index,outfit] of result.outfits.entries()){
+  const card=document.createElement('article');card.className='recommendation-card';
+  const title=document.createElement('h3');title.textContent=index===0?'Melhor combinação':index===1?'Outra opção':'Mais uma opção';card.append(title);
+  const list=document.createElement('div');list.className='recommendation-items';
+  for(const item of outfit.items){
+   const row=document.createElement('div');row.className='recommendation-item';
+   const art=document.createElement('div');art.className='recommendation-item-art';const photo=photoFor(data,item);
+   if(photo){const img=document.createElement('img');img.src=photo;img.alt='';img.loading='lazy';art.append(img)}
+   else{const variants={shorts:'🩳',boots:'🥾',hoodie:'🧥',glasses:'🕶️',cap:'🧢',backpack:'🎒',necklace:'📿'};art.textContent=variants[item.representation?.variant]||emoji[item.category]||'👔';art.setAttribute('aria-hidden','true')}
+   const info=document.createElement('div');info.className='recommendation-item-info';
+   const name=document.createElement('b');name.textContent=item.name;
+   const meta=document.createElement('small');meta.textContent=item.category+' · '+item.style+' · '+item.season;info.append(name,meta);row.append(art,info);list.append(row);
+  }
+  card.append(list);
+  const note=document.createElement('p'),messages=[];
+  if(outfit.missing.length)messages.push('Ainda falta: '+outfit.missing.join(', ')+'.');
+  if(outfit.unlinked)messages.push(outfit.unlinked+' peça(s) sem equivalente 3D.');
+  messages.push('Ajustes manuais do avatar continuam disponíveis.');
+  note.textContent=messages.join(' ');card.append(note,makeButton('Experimentar no avatar',()=>tryRecommendation(outfit.items,daySelect.value),index===0));grid.append(card);
+ }
+}
+async function loadWeather(location=weatherLocation){
+ const id=++weatherRequest;weatherController?.abort();const controller=new AbortController();weatherController=controller;
+ weatherLocation=location;weatherPending=true;forecast=null;$('#weather-city').textContent=location.label;$('#weather-updated').textContent='';updateForecastDates();renderRecommendations();
+ const timer=setTimeout(()=>controller.abort(),10000);
+ try{
+  const response=await fetch(forecastURL(location.latitude,location.longitude),{signal:controller.signal});
+  if(!response.ok)throw Error('Clima indisponível');
+  const next=normalizeForecast(await response.json());if(id!==weatherRequest)return;
+  forecast=next;$('#weather-updated').textContent='Consultado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ }catch{if(id!==weatherRequest)return;$('#weather-updated').textContent='Tente atualizar a previsão.'}
+ finally{clearTimeout(timer);if(id===weatherRequest){weatherPending=false;updateForecastDates();renderRecommendations()}}
+}
+$('#weather-refresh').onclick=()=>loadWeather();
+$('#weather-location').onclick=async()=>{
+ const button=$('#weather-location');button.disabled=true;
+ try{
+  if(!navigator.geolocation)throw Error();
+  const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:8000,maximumAge:300000}));
+  // Coordinates are sent only after explicit interaction, and rounded to
+  // approximately neighborhood scale. They are never stored in the wardrobe.
+  const {latitude,longitude}=position.coords;
+  await loadWeather({latitude:Math.round(latitude*100)/100,longitude:Math.round(longitude*100)/100,label:'Sua localização aproximada'});
+ }catch{toast('Localização indisponível. Mantivemos a região indicada.')}
+ finally{button.disabled=false}
+};
+daySelect.onchange=occasionSelect.onchange=renderRecommendations;
+updateForecastDates();
 $('#calendar-help').onclick=()=>alert('Integração planejada: criar um projeto no Google Cloud, ativar Google Calendar API, configurar OAuth 2.0 e implementar a troca segura de tokens no backend. Não coloque client_secret no frontend.');$('#invite').onclick=()=>toast('Convites serão ativados após configurar contas e backend social.');
-renderWardrobe();renderLooks();weather();
+renderWardrobe();renderLooks();loadWeather();
 
 // Cloud account is authenticated by Supabase Auth. When not provisioned,
 // Google Identity Services remains a clearly labelled local-profile preview.
@@ -516,7 +603,7 @@ $('#cloud-import').onclick=async()=>{
  if(!hasGuestData())return;
  if(!confirm('Importar '+local.wardrobe.length+' peça(s), '+local.looks.length+' look(s) e os ajustes deste navegador para sua conta Google? As fotos serão enviadas para o banco privado da conta. A cópia local será preservada.'))return;
  if(await persistChange(()=>structuredClone(local))){
-  archivedEntries=new Map();lookContext=null;populateTryOn([],false);
+  archivedEntries=new Map();lookContext=null;suggestedDate='';populateTryOn([],false);
   $('#body-shape').value='0';$('#height-shape').value='100';$('#animation-choice').value='idle';restoreAvatarSettings();renderWardrobe();renderLooks();
   toast('Dados locais importados para sua conta Google!');renderAccountStatus();
  }
