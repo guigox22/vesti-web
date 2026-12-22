@@ -18,3 +18,16 @@
 .control-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}.config-note{display:block;color:var(--muted);font-size:9px;line-height:1.6;margin-top:8px}#manual-avatar-options.is-disabled{opacity:.62}#manual-avatar-options .swatch:disabled{cursor:not-allowed}@media(max-width:700px){.control-actions{grid-template-columns:1fr}}
 #google-account{display:flex;align-items:center;gap:9px;min-width:fit-content}.google-profile-photo{width:30px;height:30px;border-radius:50%;object-fit:cover}.google-profile-info{display:grid;gap:2px;max-width:150px}.google-profile-info b{font-size:10px}.google-profile-info small{font-size:9px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:700px){#google-account .btn{padding:9px 10px;font-size:9px}.google-profile-info{display:none}}
+
+/* Vesti 0.4 — controles do avatar com peças independentes */
+[hidden]{display:none!important}
+.vesti-clothing-title{font:700 14px Manrope,sans-serif;margin:12px 0 6px}
+.vesti-color-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0}
+.vesti-color-row label{display:grid;gap:4px;font-size:12px;cursor:pointer}
+.vesti-color-row label small{font-size:10px;color:var(--muted);font-weight:400}
+.vesti-color-row input[type=color]{width:42px;height:34px;border:1px solid var(--line);padding:3px;background:var(--white);border-radius:7px;cursor:pointer}
+.vesti-color-row input:disabled{opacity:.65;cursor:not-allowed}
+#reset-vesti-colors{margin:9px 0 7px}
+#vesti-clothing-options .config-note{display:block}
+#item-preview-color{height:40px;cursor:pointer}
+.viewer-loading{z-index:2}

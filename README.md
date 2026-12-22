@@ -1,13 +1,22 @@
-# Vesti Web — versão 0.2
+# Vesti Web — versão 0.4
 
-Protótipo web responsivo com foco no provador 3D realista e personalização híbrida.
+Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Avatar Vesti 01 — versão 0.4
+- Personagem masculino padrão, com altura de referência de 1,80 m, 23 ossos e camiseta, jeans e botas independentes.
+- Altere as três cores no provador ou selecione uma peça cadastrada no armário. As texturas mantêm seus detalhes; as cores escolhidas no armário têm prioridade.
+- Escolha **Testar articulação dos braços** no seletor de movimento ou **Parado** para restaurar a pose neutra.
+- O modelo editável está em `modelagem/vesti_avatar_01.blend`; o GLB utilizado pelo site em `src/assets/vesti_avatar_01.glb`. Ambos incorporam suas texturas. A prévia renderizada acompanha a modelagem.
+- Os outros personagens, importação GLB, configurações do Google, tema escuro e armazenamento local foram mantidos.
+- Limites: semirrealista, rig de prova sem articulação individual dos dedos ou expressão facial; as roupas do armário mudam cor, não geometria nem caimento. A anatomia sob as roupas é aproximada.
+- Geometria de base adaptada de Realistic Human — Mint, indicado como CC0 no protótipo Vesti, https://mint.gg/free-3d-models/realistic-human .
+- Como o projeto é publicado no GitHub Pages por workflow em main, os colaboradores devem atualizar sua cópia antes de iniciar alterações.
 
 ## Executar
-Abra `index.html` em um navegador moderno com internet. O visualizador importa Three.js e seus addons por CDN. Recomendado executar em servidor local:
+Use um navegador moderno com internet (Three.js e addons por CDN). Execute um servidor local na raiz do repositório:
 
 ```bash
-cd vesti_v2
-python -m http.server 8000
+python -m http.server 8000 --bind 127.0.0.1
 ```
 Acesse `http://localhost:8000`.
 
@@ -53,11 +62,17 @@ Acesse `http://localhost:8000`.
 A meta de representar 80% da aparência/roupa precisa ser validada com testes comparativos. Não é uma garantia que possa ser inferida apenas pela escolha do motor 3D. Depende da qualidade da captura, topologia/rig, texturas, medidas, assets das roupas e ajuste ao corpo.
 
 ## Avatar padrão e licença
-- Avatar vestido padrão: Casual Walker, GLB LOD1 (8.999 triângulos, ~656 KB), de Tevy, licença CC0 1.0. Arquivo local em `src/assets/casual-walker-lod1.glb`; URL de origem fixada: https://tevy.dev/models/casual-walker/v1/lod1.glb.
-- O modelo vem vestido (moletom, jeans e tênis) e possui rig humanoide e animação idle. As opções manuais de pele/cabelo/corpo continuam disponíveis no manequim demonstrativo, acessado pelo botão “Usar manequim customizável”; elas não deformam o GLB.
+- Avatar masculino alternativo: Casual Walker, GLB LOD1 (8.999 triângulos, ~656 KB), de Tevy, licença CC0 1.0. Arquivo local em `src/assets/casual-walker-lod1.glb`; URL de origem fixada: https://tevy.dev/models/casual-walker/v1/lod1.glb.
+- O Casual Walker vem vestido (moletom, jeans e tênis) e possui rig humanoide e animação idle. As opções manuais de pele/cabelo/corpo continuam disponíveis no manequim demonstrativo, acessado pelo botão “Manequim manual”; elas não deformam o GLB.
 - Arquivo de origem descartado da integração: base male Innerscene sem roupas/cabelo. Não é usado nem exibido.
 - Avatar feminino demonstrativo: Hiker, GLB LOD1 da Tevy, licença CC0 1.0, em src/assets/hiker-lod1.glb (8.999 tris, cerca de 600 KB). Fonte: https://tevy.dev/models/hiker
-- O provador permite escolher os modelos masculino/feminino, ajustar silhueta e altura, testar animações e salvar as configurações localmente. Cabelo, barba e tom de pele são opções do manequim manual; os modelos prontos mantêm os detalhes originais.
+- O provador permite escolher o Vesti Avatar 01, os modelos alternativos masculino/feminino, ajustar silhueta e altura, testar animações e salvar as configurações localmente. Cabelo, barba e tom de pele são opções do manequim manual; os modelos prontos mantêm os detalhes originais.
+
+## Conferência de integração (0.4)
+- Sintaxe JS e referências de IDs conferidas.
+- GLB testado com o GLTFLoader Three.js 0.170.0: 29 malhas skinned, 23 ossos, categorias de roupa presentes, dimensões e texturas incorporadas.
+- Teste de recolorir/restaurar materiais, clonar instâncias e deformar o braço passou em Node com decodificação das imagens. Os controles HTML/CSS ainda precisam de validação visual em navegador real; não se presume validação em iPhone.
+- Rode `python tests/check_vesti.py` na raiz para checar a estrutura do avatar e os arquivos de integração.
 
 ## Publicar no celular
 Este projeto é um site estático e pode ser publicado pelo GitHub Pages. O workflow em .github/workflows/deploy-pages.yml publica cada atualização enviada à branch main. No primeiro envio, habilite Pages em Settings → Pages → Build and deployment → GitHub Actions. O endereço ficará no formato https://guigox22.github.io/vesti-web/.
