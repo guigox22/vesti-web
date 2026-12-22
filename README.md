@@ -1,6 +1,19 @@
-# Vesti Web — versão 0.6.1
+# Vesti Web — versão 0.7.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Looks completos (0.7.0)
+
+1. Monte uma combinação no **Provador**, usando peças do armário e/ou as opções manuais de cabelo, roupas, calçados e acessórios.
+2. Clique em **Salvar look** no início do provador ou **Salvar look completo** ao final. Informe um nome e, se desejar, uma data planejada.
+3. Na aba **Looks**, clique em **Vestir look** para recuperar o avatar, silhueta, altura visual, pose, cabelo, modelos e cores das roupas, calçados e acessórios. A tela inicial também recebe a aparência recuperada.
+4. As peças selecionadas são cópias históricas, identificadas como **(salvo)** no provador. Podem ser retiradas ou substituídas por peças atuais sem alterar o look original. Salvar outra vez cria uma nova cópia. A configuração padrão do personagem somente muda no armazenamento se o usuário clicar em **Salvar personagem**.
+
+O snapshot `appearance.version = 1` guarda `modelRevision` (Vesti Avatar 01 v05), preset, shape, height, animation, configuração manual e configuração efetiva de geometria, cores e acessórios. A aparência efetiva é recalculada e conferida com a cópia histórica antes de anunciar uma restauração completa. Os dados de fotos continuam centralizados por `photoId`, inclusive se a roupa original for editada ou excluída. Um look pode conter apenas a personalização manual do avatar, sem peças cadastradas.
+
+A versão do documento IndexedDB continua 1: a propriedade `appearance` é opcional, sem apagar ou migração destrutiva dos dados. Looks antigos permanecem disponíveis como **Somente peças (antigo)**: a configuração do personagem que nunca foi registrada não pode ser recuperada. O botão **Experimentar peças** usa a seleção histórica com os ajustes atuais. Snapshots com versões/modelos incompatíveis recebem o aviso equivalente, sem tornar o armário indisponível. Ao modificar a geometria/tag/material dos GLBs, é necessário versionar `MODEL_REVISION` e definir compatibilidade explícita. A posição da câmera e arquivos GLB importados não fazem parte do snapshot.
+
+Verificação: testes automatizados verificam os dois presets, aparência efetiva e manual, fotos históricas, edição/exclusão, looks sem peças, versão incompatível, falha de quota e conflitos. No Chromium mobile (390 × 844), com IndexedDB e WebGL reais, o look recuperado após edição/exclusão e recarga foi comparado aos dois visualizadores originais: malhas visíveis, materiais/cores, pose dos ossos e escala iguais. Foi testado também o salvamento de uma cópia após excluir o look de origem, a recuperação parcial de look antigo e a preservação da configuração padrão. Google e clima foram substituídos por respostas de teste; falta verificar em aparelhos físicos.
 
 ## Tela inicial imersiva (0.6.1)
 - Paisagem em toda a área visível, com personagem centralizado e câmera ajustada pela dimensão real do modelo.
@@ -37,7 +50,7 @@ Acesse `http://localhost:8000`.
 - Upload local de fotos de referência (prévia local, sem transmissão).
 - Cadastro e edição de peças com categoria, cor, estilo, estação, foto e vínculo opcional a um equivalente 3D.
 - Persistência local versionada de armário, looks, fotos e configurações dos avatares via IndexedDB (com migração de localStorage).
-- Seleção de roupas, calçados, agasalhos e acessórios do armário com troca de geometria 3D compatível nos dois avatares; looks guardam a seleção de peças.
+- Seleção de roupas, calçados, agasalhos e acessórios do armário com troca de geometria 3D compatível nos dois avatares; looks guardam a seleção histórica de peças e as configurações manual e efetiva do avatar.
 - Consulta de clima Open-Meteo com localização opcional e fallback São Paulo.
 - Login de perfil com Google Identity Services, condicionado a configurar um OAuth Client ID público.
 - Telas de agenda e amigos preparadas, ainda sem backend.
@@ -48,7 +61,7 @@ Acesse `http://localhost:8000`.
 2. Escolha **Modelo 3D aproximado** de acordo com a categoria e ajuste a cor de prévia. Salve a peça.
 3. Clique em **Experimentar** no cartão ou escolha a peça no provador. O modelo e a cor vinculados entram nos dois visualizadores do avatar Vesti ativo. Ao selecionar o outro avatar, as mesmas peças são reaplicadas usando suas malhas correspondentes.
 4. Para recuperar os ajustes manuais, retire a seleção do armário. Os controles bloqueados durante a seleção são liberados. Acessórios podem ser combinados, com uma geometria por tipo.
-5. **Salvar look** guarda as peças selecionadas, incluindo agasalho e acessórios, com as referências à representação 3D na cópia histórica.
+5. **Salvar look** guarda as peças selecionadas, incluindo agasalho e acessórios, com as referências à representação 3D na cópia histórica. Desde a versão 0.7.0, também guarda a configuração completa do avatar.
 
 A versão do documento IndexedDB continua 1. Registros anteriores sem vínculo são válidos e permanecem disponíveis; não é preciso recadastrar fotos ou roupas. O vínculo novo é opcional e validado por categoria. Os dados e configurações manuais de cada avatar permanecem separados dos ajustes temporários do provador.
 
@@ -67,7 +80,7 @@ Esta etapa corrige FIX-01, FIX-02 e FIX-03 da investigação, e parte da migraç
 - **Fotos centralizadas:** uma imagem raster é armazenada uma vez na coleção de fotos do novo documento; peças e looks referenciam o identificador. Compartilhar a mesma imagem não cria outra cópia. Looks preservam os metadados históricos mesmo se a peça for excluída; a referência mantém a foto até não haver mais peças/looks que a utilizem. As cópias antigas ainda podem existir no backup de localStorage.
 - **Concorrência:** gravações usam revisão esperada; outra aba não pode sobrescrever uma versão mais recente silenciosamente. Em conflito, recarregar o Vesti antes de salvar novamente.
 - **Exportar backup:** no guarda-roupa, exporte um JSON local com a base confirmada disponível e os valores legados originais, inclusive JSON danificado. Guarde-o em segurança, pois pode conter fotos. A reimportação automática e uma opção explícita para remover backup legado ainda são pendentes; não apague o armazenamento do navegador sem guardar o backup. A exclusão no catálogo novo não apaga o backup antigo.
-- **Limites:** o armazenamento permanece neste navegador/origem e não sincroniza com outros dispositivos, não é separado por conta Google e está sujeito a políticas de quota, privacidade e limpeza do navegador. A importação do arquivo GLB pessoal não é persistida; o botão de salvar não anuncia que salvou um GLB importado. O look completo (avatar, geometria e camadas) ainda não é reaplicável. Backend e ajustes corporais individuais por avatar permanecem etapas futuras.
+- **Limites:** o armazenamento permanece neste navegador/origem e não sincroniza com outros dispositivos, não é separado por conta Google e está sujeito a políticas de quota, privacidade e limpeza do navegador. A importação do arquivo GLB pessoal não é persistida; o botão de salvar não anuncia que salvou um GLB importado. A versão 0.7.0 restaura looks completos usando os avatares Vesti compatíveis; a simulação de camadas e o GLB importado não são persistidos. Backend e ajustes corporais individuais por avatar permanecem etapas futuras.
 
 ### Testar armazenamento
 

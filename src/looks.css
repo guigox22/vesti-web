@@ -1,0 +1,44 @@
+/* Complete look library and historical wardrobe selections */
+.look-save-actions {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.look-save-actions .btn {min-height:38px}
+.look-context {
+ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+ border:1px solid rgba(56,189,248,.24); background:#132430; padding:14px; border-radius:12px; margin:0 0 16px;
+}
+.look-context > div {flex:1; min-width:190px}
+.look-context b {font:700 14px Manrope,sans-serif; color:#d8efff; overflow-wrap:anywhere}
+.look-context p {font-size:12px; color:#b5cad8; line-height:1.5; margin:5px 0 0}
+.look-context .btn {min-height:36px}
+.saved-grid {grid-template-columns:repeat(auto-fill,minmax(225px,1fr)); align-items:start; gap:14px}
+.look-card {height:100%; display:flex; flex-direction:column}
+.look-card .clothing-info {padding:14px; flex:1; display:flex; flex-direction:column; gap:7px; position:relative}
+.look-card .look-title {font:700 15px Manrope,sans-serif; color:var(--ink); padding-right:20px; overflow-wrap:anywhere}
+.look-card .delete-item {position:absolute; top:8px; right:8px; color:var(--muted); width:28px; height:28px; font-size:20px; border-radius:5px}
+.look-card .delete-item:hover {color:#ffab9b; background:#30232a}
+.look-card .look-date,.look-card .look-avatar {font-size:11px; color:#aebdcb; line-height:1.4}
+.look-card .look-geometry,.look-card .look-pieces {font-size:12px; line-height:1.45; color:#c5cdd7; overflow-wrap:anywhere}
+.look-card .look-kind {align-self:flex-start; padding:4px 7px; border-radius:6px; font-size:10px; line-height:1.3; color:#b6daf0; background:#173343}
+.look-card .look-kind.partial {color:#f4d399; background:#3b3223}
+.look-photos {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px; background:var(--paper); overflow:hidden}
+.look-photos > div {height:85px; display:grid; place-items:center; background:#13191f; font-size:31px}
+.look-photos > div:only-child {grid-column:1/-1; height:125px}
+.look-photos > div:nth-child(3):last-child {grid-column:1/-1}
+.look-photos img {width:100%; height:100%; min-height:0; object-fit:contain; display:block}
+.look-card .look-action {min-height:42px; width:100%; font-size:12px; margin-top:auto}
+#look-dialog {background:var(--white); color:var(--ink); max-height:calc(100dvh - 36px); overflow:auto}
+#look-form {padding:24px}
+#look-form > label {display:grid; gap:8px; margin:16px 0; font-size:12px; color:#b8c5d2; font-weight:600}
+#look-form > label input {width:100%; min-width:0; padding:10px 11px; min-height:44px; border:1px solid #39434f; border-radius:9px; background:#13191f; color:var(--ink); font:15px 'DM Sans',sans-serif; color-scheme:dark}
+#look-form .dialog-actions .btn {min-height:44px; font-size:12px}
+#look-form .close {color:var(--ink)}
+#look-save-summary {font-size:13px; color:#bdd5e5; line-height:1.5}
+@media(max-width:700px){
+ .saved-grid {grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px}
+ .look-card .clothing-info {padding:10px}
+ .look-card .look-title {font-size:13px; padding-right:15px}
+ .look-card .delete-item {right:3px; top:5px; width:25px;height:25px}
+ .look-card .look-geometry,.look-card .look-pieces {font-size:10px}
+ .look-photos > div {height:70px}
+ .look-photos > div:only-child {height:100px}
+ #look-form > label input {font-size:16px}
+}

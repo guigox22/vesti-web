@@ -1,4 +1,5 @@
 import {normalizeRepresentation} from './wardrobe-3d.js?v=06';
+import {createLookAppearance} from './look-snapshot.js?v=07';
 // Vesti 0.6.0: versioned local persistence, independent from the UI/Three.js.
 // The three legacy localStorage keys are read once; never overwritten automatically.
 export const DB_NAME='vesti-local', DB_VERSION=1, SCHEMA_VERSION=1;
@@ -119,6 +120,24 @@ export function withLook(state,ids,name,date=''){
  if(!items.length)throw Error('Escolha ao menos uma peça para montar o look.');
  // Only metadata + photoId; the actual photo remains in the one central collection.
  next.looks.unshift({id:uid(),name:string(name,'Meu look'),date:string(date),createdAt:new Date().toISOString(),items:clone(items)});
+ return next;
+}
+// Each selection can come from today's wardrobe OR from an earlier historical
+// look; never resolve its original ID against today's edited catalog.
+export function withCompleteLook(state,selections,settings,name,date=''){
+ const next=clone(state);
+ if(!Array.isArray(selections))throw Error('Seleção do look inválida.');
+ const items=selections.map(entry=>{
+  const item=entry?.item;if(!validItem(item)||!itemIdentity(item.id))throw Error('Peça inválida no look.');
+  const photoId=typeof item.photoId==='string'&&Object.hasOwn(next.photos,item.photoId)?item.photoId:putPhoto(next,entry.photo);
+  return itemMetadata(item,itemIdentity(item.id),photoId);
+ });
+ const title=string(name);
+ if(!title||title.length>100)throw Error('Informe um nome de até 100 caracteres.');
+ const planned=string(date);
+ if(planned&&(!/^\d{4}-\d{2}-\d{2}$/.test(planned)||!Number.isFinite(Date.parse(planned))||new Date(planned).toISOString().slice(0,10)!==planned))throw Error('Informe uma data válida.');
+ const appearance=createLookAppearance(settings,items);
+ next.looks.unshift({id:uid(),name:title,date:planned,createdAt:new Date().toISOString(),items,appearance});
  return next;
 }
 export function withoutLook(state,id){const next=clone(state);next.looks=next.looks.filter(x=>x.id!==id);return compactPhotos(next)}

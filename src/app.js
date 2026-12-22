@@ -1,13 +1,14 @@
 import './google-config.js';
-import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=06';
+import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=07';
 import {optionsForCategory,representationFor,representationLabel,resolveWardrobeOutfit} from './wardrobe-3d.js?v=06';
+import {createLookAppearance,verifiedAppearance,appearanceStatus} from './look-snapshot.js?v=07';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {variantPalette,variantSlots,defaultCustomization,sanitizeCustomization,setVestiVariants,isHex,colorFromName,itemColor,loadVestiTints,prepareVesti,setVestiColors,setVestiPose,releaseVesti} from './vesti-avatar.js?v=05';
+import {variantPalette,variantSlots,defaultCustomization,sanitizeCustomization,setVestiVariants,isHex,colorFromName,itemColor,loadVestiTints,prepareVesti,setVestiColors,setVestiPose,releaseVesti} from './vesti-avatar.js?v=07';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 $('#date-label').textContent=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()).toUpperCase();
@@ -125,7 +126,24 @@ let customizations={vesti:defaultCustomization('vesti'),vesti_female:defaultCust
 const garmentSlots={'Parte de cima':'#try-top','Parte de baixo':'#try-bottom','Calçado':'#try-shoes','Agasalho':'#try-coat'};
 const config=()=>customizations[selectedPreset];
 function selectionIds(){return [...Object.values(garmentSlots).map(id=>$(id).value),...$$('[data-try-accessory]:checked').map(el=>el.value)].filter(Boolean)}
-function selectedItems(){return selectionIds().map(id=>wardrobe.find(item=>item.id===id)).filter(Boolean)}
+// Saved pieces have independent session keys. Old IDs can equal a live item
+// whose shape, color, name or photo has changed since the look was saved.
+let archivedEntries=new Map(),lookContext=null;
+function currentEntries(){return wardrobe.map(item=>({key:item.id,item,historical:false}))}
+function selectedEntries(){
+ return selectionIds().flatMap(id=>{
+  const archived=archivedEntries.get(id);if(archived)return [archived];
+  const item=wardrobe.find(x=>x.id===id);return item?[{key:id,item,photo:photoFor(data,item),historical:false}]:[];
+ });
+}
+function selectedItems(){return selectedEntries().map(entry=>entry.item)}
+function renderLookContext(){
+ const box=$('#look-context');box.hidden=!lookContext;
+ if(!lookContext)return;
+ $('#look-context-title').textContent='Experimentando: '+lookContext.name;
+ $('#look-context-note').textContent=lookContext.complete?'Você pode ajustar esta combinação sem modificar o look salvo. As peças marcadas como salvas são cópias históricas.':'A versão antiga deste look não contém uma configuração completa compatível. As peças recuperáveis usam os ajustes atuais do personagem.';
+ $('#clear-look-history').textContent=archivedEntries.size?'Retirar peças salvas':'Fechar aviso';
+}
 function renderOutfitStatus(result,items){
  const list=$('#outfit-status');list.replaceChildren();
  const entries=result?.statuses||items.map(item=>({item,state:'unsupported'}));
@@ -157,7 +175,7 @@ function syncAvatarControls(){
  $('#vesti-choice-hair').options[0].disabled=selectedPreset==='vesti_female';
  $('#animation-choice').options[1].disabled=!bundled||!hasWebGL;
  $('#animation-choice').disabled=!hasWebGL;
- if(!bundled||!hasWebGL)$('#animation-choice').value='idle';
+ if(!bundled)$('#animation-choice').value='idle';
  $('#try-note').textContent=bundled?'Peças vinculadas têm prioridade sobre os ajustes manuais. Um agasalho vinculado substitui a parte de cima; ainda não há sobreposição de roupas. A representação é aproximada.'+(!hasWebGL?' A prévia estática não exibe essas mudanças.':''):'O avatar importado não usa as geometrias do armário Vesti. Selecione um dos dois avatares Vesti para experimentar as peças.';
  applyCustomization();
 }
@@ -322,35 +340,104 @@ function tryItem(id){
  else{toast('Defina uma categoria para experimentar esta peça.');return}
  applyCustomization();navigate('provador');
 }
-function populateTryOn(){
- const previous=new Set(selectionIds());
+function populateTryOn(keys=selectionIds(),apply=true){
+ const previous=new Set(keys),entries=[...archivedEntries.values(),...currentEntries()];
+ const labelFor=entry=>entry.item.name+' · '+representationLabel(entry.item)+(entry.historical?' (salvo)':'');
  for(const [category,id] of Object.entries(garmentSlots)){
-  const el=$(id),items=wardrobe.filter(x=>x.category===category);
-  el.replaceChildren(new Option('Nenhuma peça do armário',''),...items.map(x=>new Option(x.name+' · '+representationLabel(x),x.id)));
-  el.value=items.find(x=>previous.has(x.id))?.id||'';
+  const el=$(id),items=entries.filter(x=>x.item.category===category);
+  el.replaceChildren(new Option('Nenhuma peça selecionada',''),...items.map(x=>new Option(labelFor(x),x.key)));
+  el.value=items.find(x=>previous.has(x.key))?.key||'';
  }
  const container=$('#try-accessories');container.replaceChildren();
- const accessories=wardrobe.filter(x=>x.category==='Acessório');
- for(const item of accessories){
-  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.tryAccessory='';input.value=item.id;input.checked=previous.has(item.id);input.onchange=applyCustomization;
-  label.append(input,document.createTextNode(item.name+' · '+representationLabel(item)));container.append(label);
+ const accessories=entries.filter(x=>x.item.category==='Acessório');
+ for(const entry of accessories){
+  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.tryAccessory='';input.value=entry.key;input.checked=previous.has(entry.key);input.onchange=applyCustomization;
+  label.append(input,document.createTextNode(labelFor(entry)));container.append(label);
  }
  if(!accessories.length){const p=document.createElement('small');p.textContent='Nenhum acessório cadastrado.';container.append(p)}
- applyCustomization();
+ if(apply)applyCustomization();
+ renderLookContext();
 }
+$('#clear-look-history').onclick=()=>{
+ const hadHistory=archivedEntries.size>0,selected=selectionIds().filter(key=>!archivedEntries.has(key));
+ archivedEntries=new Map();lookContext=null;populateTryOn(selected);
+ if(hadHistory)toast('Peças históricas retiradas. Os ajustes do avatar foram mantidos.');
+};
 $('#search-items').oninput=renderWardrobe;$$('[data-filter]').forEach(b=>b.onclick=()=>{activeFilter=b.dataset.filter;$$('.filter').forEach(x=>x.classList.toggle('active',x===b));renderWardrobe()});
+function currentLookSettings(){
+ const c=config();
+ if(!c)throw Error('Selecione um dos avatares Vesti. Modelos GLB importados ainda não podem ser salvos em looks completos.');
+ if(loadedPreset!==selectedPreset)throw Error('Aguarde o carregamento do personagem antes de salvar.');
+ return {preset:selectedPreset,shape:Number($('#body-shape').value),height:Number($('#height-shape').value),animation:$('#animation-choice').value,manual:structuredClone(c)};
+}
+const garmentLabel=(category,variant)=>optionsForCategory(category).find(x=>x.variant===variant)?.label||variant;
+function geometrySummary(appearance){
+ const c=appearance.effective;
+ return [garmentLabel('Parte de cima',c.top),garmentLabel('Parte de baixo',c.bottom),garmentLabel('Calçado',c.footwear)].join(' · ')+(c.accessories.length?' · '+c.accessories.length+' acessório(s)':'');
+}
+function formatLookDate(date){return typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date||''}
+function restoreLook(id){
+ const look=savedLooks.find(x=>x.id===id);if(!look)return;
+ const appearance=verifiedAppearance(look);
+ if(!appearance&&!look.items.length){toast('Este look não possui peças ou uma configuração recuperável.');return}
+ const entries=new Map();
+ for(const item of look.items){
+  if(!Object.hasOwn(garmentSlots,item.category)&&item.category!=='Acessório')continue;
+  // Avoid collision with arbitrary IDs migrated from old localStorage records.
+  let key;do{key='look:'+crypto.randomUUID()}while(entries.has(key)||wardrobe.some(x=>x.id===key));
+  entries.set(key,{key,item:structuredClone(item),photo:photoFor(data,item),historical:true});
+ }
+ archivedEntries=entries;
+ lookContext={name:look.name,complete:Boolean(appearance)};
+ const preset=appearance?.preset||(config()?selectedPreset:$('#avatar-choice').value);
+ if(appearance){
+  customizations[preset]=structuredClone(appearance.manual);
+  $('#body-shape').value=appearance.shape;$('#height-shape').value=appearance.height;$('#animation-choice').value=appearance.animation;
+ }
+ populateTryOn([...entries.keys()],false);
+ setPreset(preset);updateAvatarSettings();navigate('provador');
+ toast(appearance?'Look recuperado!':appearanceStatus(look)==='legacy'?'Peças do look antigo recuperadas.':'Configuração incompatível; peças recuperadas.');
+}
 function renderLooks(){
  const grid=$('#saved-grid');
- if(!savedLooks.length){grid.innerHTML='<div class="empty-state"><span>♡</span><b>Nenhum look salvo</b><p>Monte uma combinação no provador e salve aqui.</p></div>';return}
- grid.innerHTML=savedLooks.map(look=>`<article class="clothing-card"><div class="clothing-art">${look.items.map(x=>emoji[x.category]||'✨').join(' ')}</div><div class="clothing-info"><button class="delete-item" data-look-remove="${escapeHtml(look.id)}" aria-label="Excluir look">×</button><b>${escapeHtml(look.name)}</b><small>${escapeHtml(look.items.map(x=>x.name).join(' • '))}</small></div></article>`).join('');
+ if(!savedLooks.length){grid.innerHTML='<div class="empty-state"><span>♡</span><b>Nenhum look salvo</b><p>Monte uma combinação ou personalize seu personagem no provador e salve aqui.</p></div>';return}
+ grid.innerHTML=savedLooks.map(look=>{
+  const appearance=verifiedAppearance(look),status=appearanceStatus(look),date=formatLookDate(look.date);
+  const preview=look.items.slice(0,4).map(item=>{
+   const photo=photoFor(data,item);return '<div>'+ (photo?'<img loading="lazy" src="'+escapeHtml(photo)+'" alt="'+escapeHtml(item.name)+'">':emoji[item.category]||'👔')+'</div>';
+  }).join('');
+  const names=look.items.map(item=>item.name).join(' · ');
+  const kind=appearance?'Look completo':status==='legacy'?'Somente peças (antigo)':'Configuração incompatível';
+  const canRestore=Boolean(appearance)||look.items.some(item=>Object.hasOwn(garmentSlots,item.category)||item.category==='Acessório');
+  return `<article class="clothing-card look-card">${preview?`<div class="look-photos">${preview}</div>`:''}<div class="clothing-info"><button class="delete-item" data-look-remove="${escapeHtml(look.id)}" aria-label="Excluir ${escapeHtml(look.name)}">×</button><b class="look-title">${escapeHtml(look.name)}</b><span class="look-kind ${appearance?'':'partial'}">${kind}</span>${date?`<span class="look-date">Planejado para ${escapeHtml(date)}</span>`:''}${appearance?`<span class="look-avatar">${escapeHtml(avatarPresets[appearance.preset].name)} · altura ${appearance.height}%</span><span class="look-geometry">${escapeHtml(geometrySummary(appearance))}</span>`:''}${names?`<span class="look-pieces">${escapeHtml(names)}</span>`:''}<button class="btn primary look-action" data-look-restore="${escapeHtml(look.id)}" ${canRestore?'':'disabled'}>${appearance?'Vestir look':'Experimentar peças'}</button></div></article>`;
+ }).join('');
  $$('[data-look-remove]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{if(await persistChange(current=>withoutLook(current,b.dataset.lookRemove))){renderLooks();toast('Look removido')}}finally{b.disabled=false}});
+ $$('[data-look-restore]').forEach(b=>b.onclick=()=>restoreLook(b.dataset.lookRestore));
 }
-$('#save-combination').onclick=async()=>{
- const ids=selectionIds();
- if(!ids.length){toast('Escolha ao menos uma peça para montar o look.');return}
- const b=$('#save-combination');b.disabled=true;
- try{if(await persistChange(current=>withLook(current,ids,'Look '+new Date().toLocaleDateString('pt-BR')))){renderLooks();navigate('looks');toast('Look salvo!')}}finally{b.disabled=false}
+const lookDialog=$('#look-dialog'),lookForm=$('#look-form');let pendingLook=null,lookSaving=false;
+function showLookError(message=''){$('#look-error').textContent=message;$('#look-error').hidden=!message}
+$('#save-combination').onclick=$('#save-look-top').onclick=()=>{
+ try{
+  const settings=currentLookSettings(),entries=structuredClone(selectedEntries()),appearance=createLookAppearance(settings,entries.map(entry=>entry.item));
+  pendingLook={settings,entries};lookForm.reset();showLookError();
+  $('#look-name').value='Look '+new Date().toLocaleDateString('pt-BR');
+  $('#look-save-summary').textContent=avatarPresets[appearance.preset].name+' · '+geometrySummary(appearance)+(entries.length?' · '+entries.length+' peça(s) do armário':' · personalização sem peças cadastradas');
+  lookDialog.showModal();
+ }catch(err){toast(err.message||'Não foi possível preparar este look.')}
 };
+$('#look-close').onclick=$('#look-cancel').onclick=()=>{if(!lookSaving)lookDialog.close()};
+lookDialog.addEventListener('cancel',e=>{if(lookSaving)e.preventDefault()});
+lookDialog.addEventListener('close',()=>{pendingLook=null});
+lookForm.addEventListener('submit',async e=>{
+ e.preventDefault();if(lookSaving||!pendingLook)return;
+ lookSaving=true;showLookError();
+ const buttons=[$('#look-submit'),$('#look-close'),$('#look-cancel')];buttons.forEach(b=>b.disabled=true);
+ const {settings,entries}=pendingLook,name=$('#look-name').value,date=$('#look-date').value;
+ try{
+  if(await persistChange(current=>withCompleteLook(current,entries,settings,name,date))){renderLooks();lookDialog.close();navigate('looks');toast('Look completo salvo!')}
+  else showLookError(writeError);
+ }finally{lookSaving=false;buttons.forEach(b=>b.disabled=false)}
+});
 
 // Weather: Open-Meteo live forecast, browser geolocation optional, São Paulo fallback.
 async function weather(){try{let lat=-23.5505,lon=-46.6333;try{const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:2500}));lat=p.coords.latitude;lon=p.coords.longitude;$('#weather-city').textContent='Sua localização'}catch{}const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`);if(!r.ok)throw Error('weather');const d=await r.json(),c=d.current,code=c.weather_code;let desc=code>=95?'Tempestade':code>=80?'Pancadas de chuva':code>=61?'Chuva':code>=51?'Garoa':code>=3?'Nublado':c.apparent_temperature>=29?'Quente e aberto':c.apparent_temperature<=17?'Fresco':'Parcialmente ensolarado';const temp=Math.round(c.temperature_2m)+'°';$('#today-temp').textContent=temp;$('#mini-temp').textContent=temp;$('#today-weather').textContent=desc+' • sensação '+Math.round(c.apparent_temperature)+'°';$('#mini-weather').textContent=desc;$('#date-label').textContent=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()).toUpperCase()}catch{$('#today-weather').textContent='Clima indisponível';$('#mini-weather').textContent='Sem conexão'}}

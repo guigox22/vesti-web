@@ -59,7 +59,7 @@ assert 'manual-avatar-options' not in parser.ids
 assert parser.navs==['inicio','provador','armario','looks','agenda','amigos']
 assert {'home-stage','floating-nav','scene-caption'} <= parser.classes
 assert 'sidebar' not in parser.classes
-assert {'mini-three','home-reset','open-today','account-menu','daily-overview'} <= set(parser.ids)
+assert {'mini-three','home-reset','open-today','account-menu','daily-overview','look-dialog','look-form','look-context','look-submit'} <= set(parser.ids)
 for cat in ['hair','top','bottom','footwear']:
     assert f'vesti-color-{cat}' in parser.ids and f'vesti-source-{cat}' in parser.ids
     assert parser.opts[f'vesti-choice-{cat}']==catalog[cat]|({'original'} if cat=='hair' else set())
@@ -69,6 +69,6 @@ assert not found-set(parser.ids),found-set(parser.ids)
 for filename in ['casual-walker-lod1.glb','hiker-lod1.glb']:
     assert filename not in js
 if shutil.which('node'):
-    for file in ['src/app.js','src/vesti-avatar.js','src/storage.js','src/wardrobe-3d.js']:
+    for file in ['src/app.js','src/vesti-avatar.js','src/storage.js','src/wardrobe-3d.js','src/avatar-config.js','src/look-snapshot.js']:
         subprocess.run(['node','--input-type=module','--check'],input=(ROOT/file).read_bytes(),check=True)
 print('OK: apenas dois presets, controles e IDs válidos.')
