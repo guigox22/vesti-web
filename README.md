@@ -1,6 +1,22 @@
-# Vesti Web — versão 0.9.0
+# Vesti Web — versão 0.10.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Google Calendar e planejamento de looks (0.10.0)
+
+Na aba **Agenda**, clique em **Conectar Google Agenda**, escolha sua conta e autorize a leitura. O Vesti consulta somente a agenda principal, mostra os compromissos dos próximos 30 dias (incluindo recorrências e dias inteiros) e apresenta até três compromissos/looks na tela inicial. Não lê descrições, convidados ou anexos. A consulta usa a API REST Calendar v3, Google Identity Services OAuth token model e as permissões `openid email calendar.events.owned.readonly`. Não cria, altera nem exclui eventos do Google. Outros calendários, como aniversários de contatos, não são consultados nesta versão; eventos de aniversário da agenda principal aparecem normalmente.
+
+**Ativação no projeto Google Cloud (necessária se ainda não configurada):**
+1. Entre no [Google Cloud Console](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com), selecione o projeto que contém o Client ID público em `src/google-config.js` e habilite **Google Calendar API**.
+2. Em Google Auth Platform → Clients, confirme o cliente Web existente e a origem JavaScript autorizada `https://guigox22.github.io` (sem barra/caminho); adicione `http://localhost:8000` somente para desenvolvimento.
+3. Em Data Access, adicione o escopo `https://www.googleapis.com/auth/calendar.events.owned.readonly` (leitura dos eventos dos calendários próprios), além dos escopos de identificação `openid` e email. Em Audience, se houver modo de teste, adicione as contas Google de teste autorizadas. Para uso público de escopos sensíveis, revise os requisitos de verificação do Google.
+4. No Vesti publicado, autorize a agenda e verifique que seus eventos reais aparecem. Caso o Google informe API desativada, origem inválida ou acesso negado, confira os passos anteriores. Não é necessário client secret no frontend nem chave de API para a consulta REST autenticada.
+
+Referências: [modelo de token GIS](https://developers.google.com/identity/oauth2/web/guides/use-token-model), [Calendar events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list), [escopos Calendar](https://developers.google.com/workspace/calendar/api/auth).
+
+**Planejamento:** use **Planejar look** em um compromisso para selecionar um look salvo ou **Montar novo look**; a data é pré-preenchida na tela de salvamento. **Ver sugestões** usa a previsão e as recomendações do dia selecionado (até sete dias) e mantém o vínculo do compromisso. Também é possível planejar uma data manualmente sem Google. Replanejar não altera a combinação histórica; desmarcar não exclui o look. Se o evento mudar de data, a agenda sinaliza a diferença e oferece atualização manual. A ligação guarda somente uma impressão SHA-256 do identificador da conta e do evento junto da data planejada, sem nome do evento, tokens ou email no armazenamento do aplicativo (o nome do look é definido pelo usuário).
+
+**Privacidade e limites:** o token de acesso, conta verificada via UserInfo e eventos ficam apenas na memória da sessão. A conexão expira ou desaparece ao recarregar; para reconectar, clique novamente. Desconectar limpa os eventos da tela sem revogar todos os escopos do aplicativo na conta Google; a tela oferece um link para gerenciar essa autorização. Quando o Supabase estiver ativo, a conta Google da agenda deve coincidir com a conta Vesti. No modo local, a autorização de agenda é independente do perfil Google; os looks ainda ficam neste navegador. O vínculo ao evento não é inserido no Google Calendar. Até 1.000 eventos por consulta, com aviso se excedidos; nenhuma sincronização em segundo plano.
 
 ## Sugestões inteligentes para vestir (0.9.0)
 Na tela inicial, toque no clima ou role para **O que vestir?**. Selecione um dos próximos sete dias e a ocasião (dia a dia, trabalho, festa, passeio ou esporte).
@@ -94,7 +110,7 @@ Acesse `http://localhost:8000`.
 - Seleção de roupas, calçados, agasalhos e acessórios do armário com troca de geometria 3D compatível nos dois avatares; looks guardam a seleção histórica de peças e as configurações manual e efetiva do avatar.
 - Consulta de clima Open-Meteo com localização opcional e fallback São Paulo.
 - Login Google de perfil local quando não configurado; integração Supabase Auth e persistência privada preparada para ativação (0.8.0).
-- Telas de agenda e amigos preparadas, ainda sem backend.
+- Agenda Google com autorização de leitura e planejamento de looks; amigos ainda sem backend.
 
 ## Vínculo entre armário e provador 3D (0.6.0 / FIX-05)
 
@@ -140,7 +156,7 @@ A verificação de integração foi executada em Chromium headless com viewport 
 - A importação de GLB mostra o avatar, mas controles de corpo/pele não modificam automaticamente modelos externos; isso requer rig/blendshapes compatíveis e mapeamento.
 - As roupas cadastradas podem usar equivalentes 3D moduláveis existentes. Reproduzir cada peça específica requer assets 3D (GLB/GLTF), rigging/skin weights ou garment fitting, tamanhos e compatibilidade com o avatar. Uma foto 2D não se transforma automaticamente em roupa 3D fiel.
 - Enquanto a configuração Supabase estiver vazia, o login Google identifica apenas o perfil local. Depois de provisionar a integração 0.8.0 conforme acima, a sessão do Supabase Auth habilita a base privada da conta.
-- A leitura do Google Calendar, convites sociais e compartilhamento ainda não estão conectados. A sincronização depende da ativação do projeto de nuvem.
+- Google Calendar tem integração de leitura no frontend (depende de habilitar API e consentimento no projeto Google Cloud). Convites sociais e compartilhamento ainda não estão conectados. A sincronização de dados Vesti depende da ativação do projeto de nuvem.
 - Visitantes e o protótipo sem configuração de nuvem continuam com dados locais; não atribua o perfil local Google a uma conta em nuvem.
 
 ## Arquitetura recomendada para produto
@@ -148,7 +164,7 @@ A verificação de integração foi executada em Chromium headless com viewport 
 - Avatar: MetaPerson/Avatar SDK como candidato para geração por foto. Confirmar termos, retenção de imagens, licença comercial e custo antes de contratar. Alternativa: fluxo próprio de criação/modelagem.
 - Roupa 3D: produção/ajuste de peças em CLO3D e exportação GLB/GLTF; CLO documenta exportação de tecido/material em GLTF/GLB. Criar biblioteca de peças por tamanho e rig.
 - Backend: Supabase Auth + PostgreSQL com RLS implementados na 0.8.0; projeto a provisionar. Storage privado e tabelas granulares são recomendados para uma escala maior.
-- Agenda: Google Calendar API com OAuth 2.0 e tokens mantidos no backend.
+- Agenda: Google Calendar API com OAuth token model e tokens em memória no frontend; backend e autorização de longo prazo para sincronização futura.
 - Clima: Open-Meteo no protótipo; validar licença/atribuição e limites comerciais para produção.
 
 ## Próximos marcos
@@ -156,7 +172,7 @@ A verificação de integração foi executada em Chromium headless com viewport 
 2. Definir política de privacidade, consentimento, exclusão e retenção das fotos.
 3. Criar pipeline para roupa 3D, primeiro com algumas peças-modelo para validar caimento.
 4. Implementar conta e persistência em nuvem.
-5. Integrar Google Calendar com consentimento explícito e escopo mínimo.
+5. Habilitar e validar Google Calendar com conta real (integração preparada na 0.10.0).
 6. Implementar amizades, convites e compartilhamento privado por look.
 7. Testar desempenho mobile e otimizar modelos/texturas GLB.
 

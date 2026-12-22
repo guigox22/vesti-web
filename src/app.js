@@ -1,4 +1,6 @@
 import './google-config.js';
+import {createCalendarSession,validDate,eventKeyValid} from './calendar.js?v=10';
+import {planLook,upcomingPlans,plansForEvent} from './calendar-plans.js?v=10';
 import {forecastURL,normalizeForecast,weatherDescription,localDate,nextDates,recommendOutfits} from './recommendations.js?v=09';
 import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=08';
 import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=07';
@@ -65,7 +67,7 @@ function navigate(page){
 }
 $$('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
 $$('[data-open]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.open)));
-$('#open-today').onclick=()=>{if(!document.body.classList.contains('home-active'))navigate('inicio');requestAnimationFrame(()=>$('#daily-overview').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}))};
+$('#open-today').onclick=()=>{agendaRecommendation=null;renderRecommendations();if(!document.body.classList.contains('home-active'))navigate('inicio');requestAnimationFrame(()=>$('#daily-overview').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}))};
 const accountMenu=$('#account-menu');
 document.addEventListener('pointerdown',e=>{if(accountMenu.open&&!accountMenu.contains(e.target))accountMenu.open=false});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&accountMenu.open){accountMenu.open=false;accountMenu.querySelector('summary').focus()}});
@@ -136,7 +138,7 @@ const config=()=>customizations[selectedPreset];
 function selectionIds(){return [...Object.values(garmentSlots).map(id=>$(id).value),...$$('[data-try-accessory]:checked').map(el=>el.value)].filter(Boolean)}
 // Saved pieces have independent session keys. Old IDs can equal a live item
 // whose shape, color, name or photo has changed since the look was saved.
-let archivedEntries=new Map(),lookContext=null,suggestedDate="";
+let archivedEntries=new Map(),lookContext=null,suggestedDate="",suggestedEvent=null,suggestedFromAgenda=false,agendaRecommendation=null;
 function currentEntries(){return wardrobe.map(item=>({key:item.id,item,historical:false}))}
 function selectedEntries(){
  return selectionIds().flatMap(id=>{
@@ -339,7 +341,7 @@ function renderWardrobe(){
 }
 function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function tryItem(id){
- suggestedDate='';
+ if(!suggestedFromAgenda){suggestedDate='';suggestedEvent=null}
  const item=wardrobe.find(x=>x.id===id);if(!item)return;
  if(Object.hasOwn(garmentSlots,item.category)){
   $(garmentSlots[item.category]).value=id;
@@ -386,7 +388,7 @@ function geometrySummary(appearance){
 }
 function formatLookDate(date){return typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date||''}
 function restoreLook(id){
- suggestedDate='';
+ suggestedDate='';suggestedEvent=null;suggestedFromAgenda=false;
  const look=savedLooks.find(x=>x.id===id);if(!look)return;
  const appearance=verifiedAppearance(look);
  if(!appearance&&!look.items.length){toast('Este look não possui peças ou uma configuração recuperável.');return}
@@ -409,7 +411,7 @@ function restoreLook(id){
  toast(appearance?'Look recuperado!':appearanceStatus(look)==='legacy'?'Peças do look antigo recuperadas.':'Configuração incompatível; peças recuperadas.');
 }
 function renderLooks(){
- const grid=$('#saved-grid');
+ const grid=$('#saved-grid');renderAgenda();
  if(!savedLooks.length){grid.innerHTML='<div class="empty-state"><span>♡</span><b>Nenhum look salvo</b><p>Monte uma combinação ou personalize seu personagem no provador e salve aqui.</p></div>';return}
  grid.innerHTML=savedLooks.map(look=>{
   const appearance=verifiedAppearance(look),status=appearanceStatus(look),date=formatLookDate(look.date);
@@ -419,19 +421,21 @@ function renderLooks(){
   const names=look.items.map(item=>item.name).join(' · ');
   const kind=appearance?'Look completo':status==='legacy'?'Somente peças (antigo)':'Configuração incompatível';
   const canRestore=Boolean(appearance)||look.items.some(item=>Object.hasOwn(garmentSlots,item.category)||item.category==='Acessório');
-  return `<article class="clothing-card look-card">${preview?`<div class="look-photos">${preview}</div>`:''}<div class="clothing-info"><button class="delete-item" data-look-remove="${escapeHtml(look.id)}" aria-label="Excluir ${escapeHtml(look.name)}">×</button><b class="look-title">${escapeHtml(look.name)}</b><span class="look-kind ${appearance?'':'partial'}">${kind}</span>${date?`<span class="look-date">Planejado para ${escapeHtml(date)}</span>`:''}${appearance?`<span class="look-avatar">${escapeHtml(avatarPresets[appearance.preset].name)} · altura ${appearance.height}%</span><span class="look-geometry">${escapeHtml(geometrySummary(appearance))}</span>`:''}${names?`<span class="look-pieces">${escapeHtml(names)}</span>`:''}<button class="btn primary look-action" data-look-restore="${escapeHtml(look.id)}" ${canRestore?'':'disabled'}>${appearance?'Vestir look':'Experimentar peças'}</button></div></article>`;
+  return `<article class="clothing-card look-card">${preview?`<div class="look-photos">${preview}</div>`:''}<div class="clothing-info"><button class="delete-item" data-look-remove="${escapeHtml(look.id)}" aria-label="Excluir ${escapeHtml(look.name)}">×</button><b class="look-title">${escapeHtml(look.name)}</b><span class="look-kind ${appearance?'':'partial'}">${kind}</span>${date?`<span class="look-date">Planejado para ${escapeHtml(date)}</span>`:''}${appearance?`<span class="look-avatar">${escapeHtml(avatarPresets[appearance.preset].name)} · altura ${appearance.height}%</span><span class="look-geometry">${escapeHtml(geometrySummary(appearance))}</span>`:''}${names?`<span class="look-pieces">${escapeHtml(names)}</span>`:''}<button class="btn primary look-action" data-look-restore="${escapeHtml(look.id)}" ${canRestore?'':'disabled'}>${appearance?'Vestir look':'Experimentar peças'}</button><button class="btn outline look-action" data-look-plan="${escapeHtml(look.id)}">${date?'Replanejar':'Planejar look'}</button></div></article>`;
  }).join('');
  $$('[data-look-remove]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{if(await persistChange(current=>withoutLook(current,b.dataset.lookRemove))){renderLooks();toast('Look removido')}}finally{b.disabled=false}});
  $$('[data-look-restore]').forEach(b=>b.onclick=()=>restoreLook(b.dataset.lookRestore));
+ $$('[data-look-plan]').forEach(b=>b.onclick=()=>{const look=savedLooks.find(x=>x.id===b.dataset.lookPlan);if(look){const event=calendar.state.events.find(e=>e.key===look.calendarEventKey);openPlanDialog({look,event})}});
 }
 const lookDialog=$('#look-dialog'),lookForm=$('#look-form');let pendingLook=null,lookSaving=false;
 function showLookError(message=''){$('#look-error').textContent=message;$('#look-error').hidden=!message}
 $('#save-combination').onclick=$('#save-look-top').onclick=()=>{
  try{
   const settings=currentLookSettings(),entries=structuredClone(selectedEntries()),appearance=createLookAppearance(settings,entries.map(entry=>entry.item));
-  pendingLook={settings,entries};lookForm.reset();showLookError();
+  pendingLook={settings,entries,event:suggestedEvent,fromAgenda:suggestedFromAgenda};lookForm.reset();showLookError();
   $('#look-name').value='Look '+(suggestedDate?formatLookDate(suggestedDate):new Date().toLocaleDateString('pt-BR'));
   $('#look-date').value=suggestedDate;
+  $('#look-plan-note').hidden=!suggestedEvent;$('#look-plan-note').textContent=suggestedEvent?'Vinculado ao compromisso selecionado. Se alterar a data, o vínculo será removido.':'';
   $('#look-save-summary').textContent=avatarPresets[appearance.preset].name+' · '+geometrySummary(appearance)+(entries.length?' · '+entries.length+' peça(s) do armário':' · personalização sem peças cadastradas');
   lookDialog.showModal();
  }catch(err){toast(err.message||'Não foi possível preparar este look.')}
@@ -443,9 +447,9 @@ lookForm.addEventListener('submit',async e=>{
  e.preventDefault();if(lookSaving||!pendingLook)return;
  lookSaving=true;showLookError();
  const buttons=[$('#look-submit'),$('#look-close'),$('#look-cancel')];buttons.forEach(b=>b.disabled=true);
- const {settings,entries}=pendingLook,name=$('#look-name').value,date=$('#look-date').value;
+ const {settings,entries,event,fromAgenda}=pendingLook,name=$('#look-name').value,date=$('#look-date').value;
  try{
-  if(await persistChange(current=>withCompleteLook(current,entries,settings,name,date))){renderLooks();lookDialog.close();navigate('looks');toast('Look completo salvo!')}
+  if(await persistChange(current=>{const next=withCompleteLook(current,entries,settings,name,date);return event&&event.date===date?planLook(next,next.looks[0].id,date,event.key):next})){const planned=Boolean(date);suggestedDate='';suggestedEvent=null;suggestedFromAgenda=false;renderLooks();lookDialog.close();navigate(fromAgenda?'agenda':'looks');toast(planned?'Look salvo e planejado!':'Look completo salvo!')}
   else showLookError(writeError);
  }finally{lookSaving=false;buttons.forEach(b=>b.disabled=false)}
 });
@@ -472,7 +476,7 @@ function showForecastSummary(){
 }
 function tryRecommendation(items,date){
  if(items.some(item=>!wardrobe.some(current=>current.id===item.id))){renderRecommendations();toast('O armário foi alterado; escolha uma sugestão atualizada.');return}
- archivedEntries=new Map();lookContext=null;suggestedDate=date;
+ archivedEntries=new Map();lookContext=null;suggestedDate=date;suggestedFromAgenda=agendaRecommendation?.date===date;suggestedEvent=suggestedFromAgenda?agendaRecommendation.event:null;agendaRecommendation=null;
  populateTryOn(items.map(item=>item.id),false);
  if(!config())setPreset($('#avatar-choice').value==='vesti_female'?'vesti_female':'vesti');
  else applyCustomization();
@@ -481,6 +485,7 @@ function tryRecommendation(items,date){
 function renderRecommendations(){
  const day=showForecastSummary(),result=recommendOutfits(wardrobe,day,occasionSelect.value),grid=$('#recommendation-grid');
  $('#forecast-tip').textContent=result.climate.text;grid.replaceChildren();
+ const context=$('#recommendation-plan-context');context.hidden=agendaRecommendation?.date!==daySelect.value;context.textContent=context.hidden?'':'Planejando look para '+formatLookDate(agendaRecommendation.date)+(agendaRecommendation.event?' · compromisso selecionado':'');
  if(!result.outfits.length){
   const empty=document.createElement('div');empty.className='recommendation-empty';
   const title=document.createElement('b');title.textContent='Monte seu guarda-roupa';
@@ -533,9 +538,110 @@ $('#weather-location').onclick=async()=>{
  }catch{toast('Localização indisponível. Mantivemos a região indicada.')}
  finally{button.disabled=false}
 };
-daySelect.onchange=occasionSelect.onchange=renderRecommendations;
+daySelect.onchange=()=>{if(agendaRecommendation?.date!==daySelect.value)agendaRecommendation=null;renderRecommendations()};occasionSelect.onchange=renderRecommendations;
 updateForecastDates();
-$('#calendar-help').onclick=()=>alert('Integração planejada: criar um projeto no Google Cloud, ativar Google Calendar API, configurar OAuth 2.0 e implementar a troca segura de tokens no backend. Não coloque client_secret no frontend.');$('#invite').onclick=()=>toast('Convites serão ativados após configurar contas e backend social.');
+// Agenda: Calendar authorization is intentionally separate from Vesti login.
+const calendar=createCalendarSession({clientId:window.VESTI_GOOGLE_CLIENT_ID,expectedEmail:()=>accountMode?(cloud.user?.email||''):'',onChange:renderAgenda});
+let calendarLibraryReady=Boolean(window.google?.accounts?.oauth2?.initTokenClient);
+const planDialog=$('#plan-dialog'),planForm=$('#plan-form');let planContext=null,planBusy=false;
+function emptyAgenda(parent,message){const p=document.createElement('p');p.className='agenda-empty';p.textContent=message;parent.append(p)}
+function agendaRow(date,title,detail){
+ const row=document.createElement('article');row.className='agenda-row';
+ const day=document.createElement('div');day.className='agenda-day';
+ const n=document.createElement('b');n.textContent=validDate(date)?date.slice(8,10):'–';
+ const month=document.createElement('small');month.textContent=validDate(date)?new Intl.DateTimeFormat('pt-BR',{month:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z')).replace('.',''):'';
+ day.append(n,month);const info=document.createElement('div');info.className='agenda-row-info';
+ const name=document.createElement('b');name.textContent=title;const text=document.createElement('small');text.textContent=detail;info.append(name,text);
+ const actions=document.createElement('div');actions.className='agenda-row-actions';row.append(day,info,actions);return {row,info,actions};
+}
+function eventRow(event,compact=false){
+ const matches=plansForEvent(savedLooks,event);
+ const {row,info,actions}=agendaRow(event.date,event.title,(event.allDay?'Dia inteiro':event.time)+' · '+formatLookDate(event.date));
+ if(matches.length){const planned=document.createElement('small');planned.className='planned-tag';planned.textContent='Look'+(matches.length>1?'s':'')+': '+matches.map(x=>x.name+(x.date!==event.date?' (data alterada no Google)':'')).join(' · ');info.append(planned)}
+ if(compact)actions.append(makeButton('Ver agenda',()=>navigate('agenda')));
+ else{
+  if(matches.length===1)actions.append(makeButton('Vestir look',()=>restoreLook(matches[0].id),true));
+  actions.append(makeButton(matches.length?'Planejar outro look':'Planejar look',()=>openPlanDialog({event}),!matches.length));
+  for(const look of matches)if(look.date!==event.date)actions.append(makeButton('Atualizar data',()=>openPlanDialog({event,look})));
+ }
+ return row;
+}
+function planRow(look,compact=false){
+ const event=calendar.state.events.find(e=>e.key===look.calendarEventKey);
+ const {row,info,actions}=agendaRow(look.date,look.name,formatLookDate(look.date)+' · '+(verifiedAppearance(look)?'Look completo':'Peças salvas'));
+ if(eventKeyValid(look.calendarEventKey)){
+  const tag=document.createElement('small');tag.className='planned-tag';tag.textContent=event?(event.date!==look.date?'Compromisso alterado — revise a data':event.title):'Vínculo Google salvo · reconecte para consultar';info.append(tag)
+ }
+ actions.append(makeButton('Vestir look',()=>restoreLook(look.id),true));
+ if(!compact){
+  actions.append(makeButton('Replanejar',()=>openPlanDialog(event?{look,event}:{look})));
+  const remove=makeButton('Desmarcar',async()=>{remove.disabled=true;try{if(await persistChange(current=>planLook(current,look.id))){renderLooks();toast('Planejamento removido. O look continua salvo.')}}finally{remove.disabled=false}});
+  actions.append(remove);
+ }
+ return row;
+}
+function renderAgenda(){
+ const state=calendar.state,active=state.status==='authorizing'||state.status==='loading';
+ const connect=$('#calendar-connect'),refresh=$('#calendar-refresh'),disconnect=$('#calendar-disconnect');
+ connect.disabled=active||!calendarLibraryReady;connect.hidden=state.status==='connected'||state.status==='loading';
+ connect.textContent=state.status==='error'?'Reconectar Google Agenda':'Conectar Google Agenda';
+ refresh.hidden=!calendar.canRefresh;refresh.disabled=active;
+ disconnect.hidden=!(state.status==='connected'||active||calendar.canRefresh);
+ $('#calendar-message').textContent=state.message||(!calendarLibraryReady?'Aguardando o serviço de autorização Google…':'Conecte sua agenda principal para ver os próximos 30 dias.');
+ $('#calendar-email').textContent=state.email;
+ const events=$('#calendar-events'),plans=$('#agenda-plans'),home=$('#home-agenda-list');events.replaceChildren();plans.replaceChildren();home.replaceChildren();
+ if(state.events.length){for(const event of state.events)events.append(eventRow(event))}
+ else emptyAgenda(events,state.status==='connected'?'Nenhum compromisso encontrado nos próximos 30 dias.':active?'Aguardando consulta ao Google Calendar…':'Conecte o Google Calendar para mostrar os compromissos.');
+ const upcoming=upcomingPlans(savedLooks,localDate());for(const look of upcoming)plans.append(planRow(look));
+ if(!upcoming.length)emptyAgenda(plans,'Nenhum look futuro planejado. Escolha uma data e uma combinação.');
+ for(const event of state.events.slice(0,3))home.append(eventRow(event,true));
+ for(const look of upcoming.filter(l=>!state.events.some(e=>e.key===l.calendarEventKey)).slice(0,Math.max(0,3-home.childElementCount)))home.append(planRow(look,true));
+ if(!home.childElementCount){emptyAgenda(home,'Conecte sua agenda ou planeje um look para os próximos dias.');home.append(makeButton('Abrir agenda',()=>navigate('agenda')))}
+}
+function planError(message=''){$('#plan-error').textContent=message;$('#plan-error').hidden=!message}
+function openPlanDialog({look=null,event=null}={}){
+ planContext={event};planForm.reset();planError();
+ $('#plan-dialog-title').textContent=event?'Planejar para compromisso':'Planejar look';
+ $('#plan-event-note').hidden=!event;$('#plan-event-note').textContent=event?event.title+' · '+formatLookDate(event.date):'';
+ $('#plan-date').value=event?.date||(validDate(look?.date)?look.date:localDate());
+ $('#plan-date').readOnly=Boolean(event);
+ const select=$('#plan-look');select.replaceChildren(new Option('Escolha uma combinação',''),...savedLooks.map(l=>new Option(l.name+(validDate(l.date)?' · '+formatLookDate(l.date):''),l.id)));
+ select.value=look?.id||'';$('#plan-submit').disabled=!select.value;
+ $('#plan-note').textContent=event?'O look será vinculado a este evento sem editar o Google Calendar. Replanejar altera apenas o planejamento anterior.':'Replanejar muda a data do look e remove eventual vínculo com um compromisso Google, sem alterar a combinação.';
+ planDialog.showModal();
+}
+$('#agenda-new-plan').onclick=()=>openPlanDialog();
+$('#plan-look').onchange=()=>{$('#plan-submit').disabled=!$('#plan-look').value};
+$('#plan-close').onclick=()=>{if(!planBusy)planDialog.close()};
+planDialog.addEventListener('cancel',e=>{if(planBusy)e.preventDefault()});
+planDialog.addEventListener('close',()=>{planContext=null});
+$('#plan-suggestions').onclick=()=>{
+ if(!planContext||planBusy)return;const date=$('#plan-date').value;
+ if(!validDate(date)){planError('Informe uma data válida.');return}
+ if(![...daySelect.options].some(o=>o.value===date)){planError('As sugestões pelo clima estão disponíveis para os próximos sete dias. Monte o look manualmente para outras datas.');return}
+ agendaRecommendation={date,event:planContext.event||null};daySelect.value=date;renderRecommendations();planDialog.close();navigate('inicio');requestAnimationFrame(()=>$('#recommendation-title').scrollIntoView({behavior:'smooth',block:'start'}));
+};
+$('#plan-create').onclick=()=>{
+ if(!planContext||planBusy)return;
+ const date=$('#plan-date').value;if(!validDate(date)){planError('Informe uma data válida.');return}
+ suggestedDate=date;suggestedEvent=planContext.event||null;suggestedFromAgenda=true;
+ planDialog.close();navigate('provador');
+ toast('Monte a combinação e clique em Salvar look. A data já está selecionada.');
+};
+planForm.addEventListener('submit',async e=>{
+ e.preventDefault();if(planBusy||!planContext)return;
+ const id=$('#plan-look').value,event=planContext.event,date=$('#plan-date').value;
+ if(!id||!validDate(date)){planError('Escolha um look e uma data válida.');return}
+ planBusy=true;planError();const buttons=[$('#plan-submit'),$('#plan-create'),$('#plan-suggestions'),$('#plan-close')];buttons.forEach(b=>b.disabled=true);
+ try{
+  if(await persistChange(current=>planLook(current,id,date,event?.key||''))){planDialog.close();renderLooks();navigate('agenda');toast('Look planejado!')}
+  else planError(writeError);
+ }finally{planBusy=false;buttons.forEach(b=>b.disabled=false)}
+});
+$('#calendar-connect').onclick=()=>{if(accountMode&&!cloud.user?.email){toast('Acesse sua conta Google Vesti antes de conectar a agenda.');return}suggestedEvent=null;agendaRecommendation=null;calendar.connect()};
+$('#calendar-refresh').onclick=()=>calendar.refresh();
+$('#calendar-disconnect').onclick=()=>{suggestedEvent=null;agendaRecommendation=null;calendar.disconnect()};
+$('#invite').onclick=()=>toast('Convites serão ativados após configurar contas e backend social.');
 renderWardrobe();renderLooks();loadWeather();
 
 // Cloud account is authenticated by Supabase Auth. When not provisioned,
@@ -603,7 +709,7 @@ $('#cloud-import').onclick=async()=>{
  if(!hasGuestData())return;
  if(!confirm('Importar '+local.wardrobe.length+' peça(s), '+local.looks.length+' look(s) e os ajustes deste navegador para sua conta Google? As fotos serão enviadas para o banco privado da conta. A cópia local será preservada.'))return;
  if(await persistChange(()=>structuredClone(local))){
-  archivedEntries=new Map();lookContext=null;suggestedDate='';populateTryOn([],false);
+  archivedEntries=new Map();lookContext=null;suggestedDate='';suggestedEvent=null;suggestedFromAgenda=false;populateTryOn([],false);
   $('#body-shape').value='0';$('#height-shape').value='100';$('#animation-choice').value='idle';restoreAvatarSettings();renderWardrobe();renderLooks();
   toast('Dados locais importados para sua conta Google!');renderAccountStatus();
  }
@@ -612,7 +718,8 @@ function showGoogleSetup(){toast('Configure o projeto Supabase e a autenticaçã
 function finishGoogleLogin(response){
  try{
   const payload=JSON.parse(decodeURIComponent(escape(atob(response.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));
-  renderProfile(payload.name,payload.email,()=>{window.google?.accounts?.id?.disableAutoSelect();googleAccount.replaceChildren();showLocalGoogleButton();toast('Perfil local desconectado.')});
+  if(calendar.state.email&&calendar.state.email.toLowerCase()!==String(payload.email||'').toLowerCase()){calendar.disconnect('Agenda desconectada ao trocar de perfil.');suggestedEvent=null;}
+  renderProfile(payload.name,payload.email,()=>{calendar.disconnect('Agenda desconectada ao sair do perfil.');suggestedEvent=null;window.google?.accounts?.id?.disableAutoSelect();googleAccount.replaceChildren();showLocalGoogleButton();toast('Perfil local desconectado.')});
   toast('Perfil Google conectado apenas neste navegador. A nuvem ainda não está configurada.');
  }catch{toast('Não foi possível ler o perfil local retornado pelo Google.')}
 }
@@ -631,5 +738,7 @@ if(cloud.configured){
  });
 }else{
  renderAccountStatus();showLocalGoogleButton();
- if(window.VESTI_GOOGLE_CLIENT_ID){const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=showLocalGoogleButton;document.head.append(script)}
+
 }
+
+if(window.VESTI_GOOGLE_CLIENT_ID){const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=()=>{calendarLibraryReady=Boolean(window.google?.accounts?.oauth2?.initTokenClient);if(!cloud.configured)showLocalGoogleButton();renderAgenda()};script.onerror=()=>{calendarLibraryReady=false;$('#calendar-message').textContent='Serviço Google indisponível. Recarregue a página para tentar conectar.'};document.head.append(script)}

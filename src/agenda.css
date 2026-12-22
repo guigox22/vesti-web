@@ -1,0 +1,31 @@
+.calendar-panel{display:grid;grid-template-columns:50px minmax(0,1fr) auto;align-items:center;gap:15px;background:var(--white);border:1px solid var(--line);border-radius:17px;padding:20px}
+.calendar-brand{height:50px;width:50px;display:grid;place-items:center;border-radius:14px;background:var(--mint);color:var(--green)}
+.calendar-brand svg{height:28px;width:28px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.calendar-copy{min-width:0}
+.calendar-copy h3{font:700 17px Manrope,sans-serif;margin:0 0 5px}
+.calendar-copy p,.agenda-subtitle{margin:0;color:var(--muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.calendar-copy small{display:block;margin-top:5px;color:var(--green);font-size:12px;overflow-wrap:anywhere}
+.calendar-buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.calendar-buttons .btn,.agenda-row .btn,.plan-dialog-actions .btn{min-height:40px}
+.calendar-privacy{grid-column:1/-1;margin:0;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.5}
+.calendar-privacy a{color:var(--green)}
+.agenda-list{display:grid;gap:10px}
+.agenda-row{display:grid;grid-template-columns:57px minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px;background:var(--white);border:1px solid var(--line);border-radius:14px;min-width:0}
+.agenda-day{width:57px;min-height:57px;border-radius:12px;background:var(--paper);display:grid;align-content:center;justify-items:center;padding:6px}
+.agenda-day b{font:800 24px/1 Manrope,sans-serif;color:var(--green)}
+.agenda-day small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:4px}
+.agenda-row-info{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.agenda-row-info b{font-size:15px}
+.agenda-row-info small{color:var(--muted);font-size:12px;line-height:1.4}
+.agenda-row-info .planned-tag{color:var(--green)}
+.agenda-row-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.agenda-empty{border:1px dashed var(--line);border-radius:14px;padding:18px;color:var(--muted);font-size:13px;line-height:1.5;margin:0}
+.agenda-look-actions{display:grid;gap:7px;margin-top:7px}
+.plan-dialog-actions{display:flex;gap:10px;margin-top:18px}
+.plan-dialog-actions .btn{flex:1}
+#plan-dialog select,#plan-dialog input[type=date]{width:100%;min-height:44px}
+#plan-date:read-only{opacity:.7}
+@media(max-width:680px){.calendar-panel{grid-template-columns:44px minmax(0,1fr);gap:12px;padding:15px}.calendar-brand{width:44px;height:44px}.calendar-buttons{grid-column:1/-1;justify-content:stretch}.calendar-buttons .btn{flex:1}.agenda-row{grid-template-columns:52px minmax(0,1fr);gap:10px}.agenda-day{width:52px}.agenda-row-actions{grid-column:2;justify-content:stretch}.agenda-row-actions .btn{flex:1;min-width:80px}.plan-dialog-actions{flex-direction:column}.agenda-subtitle{font-size:12px}}
+
+.agenda-context{color:var(--green);font-size:13px;margin:10px 0;font-weight:600}
+@media(min-width:681px){.plan-dialog-actions{flex-wrap:wrap}.plan-dialog-actions .btn{flex:1 1 130px}}
