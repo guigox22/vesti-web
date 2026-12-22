@@ -10,6 +10,7 @@ import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {variantPalette,variantSlots,defaultCustomization,sanitizeCustomization,setVestiVariants,isHex,colorFromName,itemColor,loadVestiTints,prepareVesti,setVestiColors,setVestiPose,releaseVesti} from './vesti-avatar.js?v=05';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+$('#date-label').textContent=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()).toUpperCase();
 const emoji={'Parte de cima':'👕','Parte de baixo':'👖','Calçado':'👟','Acessório':'⌚','Agasalho':'🧥'};
 const dataStore=await openVestiStore();
 let data=dataStore.state,activeFilter='Todas',wardrobe=data.wardrobe,savedLooks=data.looks,avatarScenes=[],writing=false,writeError='';
@@ -39,9 +40,26 @@ $('#export-storage').onclick=()=>{
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vesti-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  toast('Backup exportado. Guarde o arquivo em segurança: ele pode conter suas fotos.');
 };
-function navigate(page){$$('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===page));const titles={inicio:'Bom dia!',provador:'Seu provador virtual',armario:'Meu guarda-roupa',looks:'Looks salvos',agenda:'Agenda inteligente',amigos:'Seus amigos'};$('#greeting').textContent=titles[page]||'Vesti';if(page==='provador'||page==='inicio')setTimeout(()=>avatarScenes.forEach(s=>s.resize()),50);window.scrollTo({top:0,behavior:'smooth'})}
-$$('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));$$('[data-open]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.open)));
-
+function navigate(page){
+ if(!$('#page-'+page))return;
+ document.body.classList.toggle('home-active',page==='inicio');
+ $$('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));
+ $$('.nav').forEach(n=>{
+  const active=n.dataset.page===page;n.classList.toggle('active',active);
+  if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');
+ });
+ $('#account-menu').open=false;
+ const titles={inicio:'Bom dia!',provador:'Seu provador virtual',armario:'Meu guarda-roupa',looks:'Looks salvos',agenda:'Agenda inteligente',amigos:'Seus amigos'};
+ $('#greeting').textContent=titles[page]||'Vesti';
+ window.scrollTo({top:0,behavior:'auto'});
+ if(page==='provador'||page==='inicio')requestAnimationFrame(()=>avatarScenes.forEach(s=>s.resize()));
+}
+$$('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
+$$('[data-open]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.open)));
+$('#open-today').onclick=()=>$('#daily-overview').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+const accountMenu=$('#account-menu');
+document.addEventListener('pointerdown',e=>{if(accountMenu.open&&!accountMenu.contains(e.target))accountMenu.open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&accountMenu.open){accountMenu.open=false;accountMenu.querySelector('summary').focus()}});
 // Three.js avatar stage — only the two Vesti avatars are built in.
 function createViewer(containerId,mini=false){
  const el=$('#'+containerId),scene=new THREE.Scene();scene.background=null;
@@ -55,14 +73,30 @@ function createViewer(containerId,mini=false){
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(Math.max(1,el.clientWidth),Math.max(1,el.clientHeight));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;el.appendChild(renderer.domElement);
  const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1.2,0);controls.minDistance=2.7;controls.maxDistance=8;controls.maxPolarAngle=Math.PI*.87;
  scene.add(new THREE.HemisphereLight(0xffffff,0x899486,1.25));const key=new THREE.DirectionalLight(0xfff4e8,2.0);key.position.set(3,5,4);scene.add(key);const fill=new THREE.DirectionalLight(0xdce9ff,.65);fill.position.set(-4,2,-3);scene.add(fill);
- let currentModel=null,mixer=null,clock=new THREE.Clock();
- const fitCamera=()=>{const aspect=camera.aspect||1,z=Math.max(4.9,2.72/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*Math.min(1,aspect)));controls.target.set(0,1.2,0);camera.position.set(.15,1.37,z);controls.update()};
+ let currentModel=null,mixer=null,clock=new THREE.Clock(),homeFit={height:2.35,width:1.42};
+ const fitCamera=()=>{
+  const aspect=camera.aspect||1,tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  if(mini){
+   // Fit the normalized body by its actual width and height, not a square.
+   // Keep room for scale adjustments and the UI outside the canvas.
+   const height=homeFit.height*Number($('#height-shape').value)/100;
+   const width=homeFit.width*(1+Number($('#body-shape').value)/100);
+   const targetY=height*.52;
+   const z=Math.max(3.8,height*1.17/(2*tan),width*1.12/(2*tan*aspect));
+   controls.maxDistance=Math.max(8,z+1);
+   controls.target.set(0,targetY,0);camera.position.set(0,targetY+.08,z);
+  }else{
+   const z=Math.max(4.9,2.72/(2*tan*Math.min(1,aspect)));controls.maxDistance=Math.max(8,z+1);
+   controls.target.set(0,1.2,0);camera.position.set(.15,1.37,z);
+  }
+  controls.update();
+ };
  let lastWidth=0,lastHeight=0;
  const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h||w===lastWidth&&h===lastHeight)return;lastWidth=w;lastHeight=h;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);fitCamera()};new ResizeObserver(resize).observe(el);resize();
  let frame;const animate=()=>{frame=requestAnimationFrame(animate);const delta=Math.min(.05,clock.getDelta());if(!el.clientWidth||!el.clientHeight||!el.getClientRects().length)return;controls.update();if(mixer)mixer.update(delta);renderer.render(scene,camera)};animate();
  const api={scene,camera,controls,renderer,root:null,animations:[],resize,reset(){fitCamera()},
  setModel(gltf,name){if(currentModel){releaseVesti(currentModel);scene.remove(currentModel)}currentModel=gltf.scene;mixer=null;api.animations=gltf.animations||[];if(api.animations.length)mixer=new THREE.AnimationMixer(currentModel);clock.start();
- currentModel.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);if(!Number.isFinite(max)||max<.00001)throw Error('Modelo sem dimensões válidas');api.baseScale=2.35/max;currentModel.scale.setScalar(api.baseScale);currentModel.userData.vestiBaseScale=api.baseScale;currentModel.position.set(-center.x*api.baseScale,-box.min.y*api.baseScale,-center.z*api.baseScale);scene.add(currentModel);api.root=currentModel;api.playAnimation('idle');$('#model-name').textContent=name;$('#avatar-status').textContent=name;$('#viewer-loading').style.display='none';},
+ currentModel.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);if(!Number.isFinite(max)||max<.00001)throw Error('Modelo sem dimensões válidas');api.baseScale=2.35/max;currentModel.scale.setScalar(api.baseScale);currentModel.userData.vestiBaseScale=api.baseScale;currentModel.position.set(-center.x*api.baseScale,-box.min.y*api.baseScale,-center.z*api.baseScale);scene.add(currentModel);api.root=currentModel;if(mini){homeFit={height:size.y*api.baseScale,width:Math.hypot(size.x,size.z)*api.baseScale};fitCamera()}api.playAnimation('idle');$('#model-name').textContent=name;$('#avatar-status').textContent=name;$('#viewer-loading').style.display='none';},
  playAnimation(name){if(!mixer)return;const clip=api.animations.find(a=>a.name.toLowerCase().includes(name.toLowerCase()));if(!clip)return;mixer.stopAllAction();mixer.clipAction(clip).play();},
 
  };return api
@@ -75,6 +109,10 @@ function showStaticPreview(el,key){
 }
 const mainViewer=createViewer('main-three'),miniViewer=createViewer('mini-three',true);avatarScenes=[mainViewer,miniViewer];
 const hasWebGL=Boolean(mainViewer.renderer);
+const homeWebGL=hasWebGL&&Boolean(miniViewer.renderer);
+$('#home-reset').disabled=!homeWebGL;
+$('#home-reset').onclick=()=>miniViewer.reset();
+$('#home-viewer-hint').textContent=homeWebGL?'Arraste para girar · zoom para aproximar':'Prévia estática · WebGL indisponível';
 const ktx2Loader=hasWebGL?new KTX2Loader().setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/").detectSupport(mainViewer.renderer):null;
 const createGLTFLoader=()=>new GLTFLoader().setKTX2Loader(ktx2Loader).setMeshoptDecoder(MeshoptDecoder);
 const avatarPresets={
@@ -126,7 +164,7 @@ function syncAvatarControls(){
 function setPreset(key){
  const preset=avatarPresets[key];if(!preset)return;
  const stamp=++generation;selectedPreset=key;$('#avatar-choice').value=key;
- $('#avatar-status').textContent='Carregando personagem...';$('#viewer-loading').style.display='flex';$('#viewer-loading b').textContent='Carregando '+preset.name;$('#viewer-loading small').textContent='Aguarde um instante.';$('#viewer-loading .loader').hidden=false;$('#retry-avatar').hidden=true;
+ $('#avatar-status').textContent='Carregando personagem...';$('#home-viewer-hint').textContent=homeWebGL?'Carregando modelo 3D...':'Prévia estática · WebGL indisponível';$('#viewer-loading').style.display='flex';$('#viewer-loading b').textContent='Carregando '+preset.name;$('#viewer-loading small').textContent='Aguarde um instante.';$('#viewer-loading .loader').hidden=false;$('#retry-avatar').hidden=true;
  syncAvatarControls();
  if(!hasWebGL){
   loadedPreset=key;
@@ -147,10 +185,10 @@ function setPreset(key){
   for(const root of [model,miniScene])setVestiVariants(root,resolveWardrobeOutfit(config(),selectedItems(),itemColor).config);
   mainViewer.setModel({scene:model,animations:gltf.animations},preset.name);
   miniViewer.setModel({scene:miniScene,animations:gltf.animations},preset.name);
-  loadedPreset=key;applyCustomization();updateAvatarSettings();playAvatarAnimation($('#animation-choice').value||'idle');
+  loadedPreset=key;$('#home-viewer-hint').textContent=homeWebGL?'Arraste para girar · zoom para aproximar':'Prévia estática · WebGL indisponível';applyCustomization();updateAvatarSettings();playAvatarAnimation($('#animation-choice').value||'idle');
  }).catch(err=>{
   if(stamp!==generation)return;console.error('Falha ao carregar avatar',err);
-  $('#avatar-status').textContent='Falha ao carregar personagem';$('#viewer-loading .loader').hidden=true;
+  $('#avatar-status').textContent='Falha ao carregar personagem';$('#home-viewer-hint').textContent='Abra o provador para tentar novamente.';$('#viewer-loading .loader').hidden=true;
   $('#viewer-loading b').textContent='Não foi possível carregar o avatar';$('#viewer-loading small').textContent='Verifique sua conexão e tente novamente.';$('#retry-avatar').hidden=false;
  });
 }
@@ -160,7 +198,7 @@ function playAvatarAnimation(name){
 }
 function updateAvatarSettings(){
  const shape=Number($('#body-shape').value)/100,height=Number($('#height-shape').value)/100;
- if(loadedPreset===selectedPreset)avatarScenes.forEach(v=>{const r=v.root,base=r?.userData.vestiBaseScale;if(base)r.scale.set(base*(1+shape),base*height,base*(1+shape*.7))});
+ if(loadedPreset===selectedPreset){avatarScenes.forEach(v=>{const r=v.root,base=r?.userData.vestiBaseScale;if(base)r.scale.set(base*(1+shape),base*height,base*(1+shape*.7))});miniViewer.reset()}
  $('#body-output').textContent=shape===0?'Padrão':shape<0?'Mais esguio':'Mais largo';$('#height-output').textContent=Math.round(height*100)+'%';
 }
 function restoreAvatarSettings(){

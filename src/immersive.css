@@ -1,0 +1,150 @@
+/* Edge-to-edge avatar stage; same floating navigation on phone and desktop. */
+:root {
+  --dock-offset: calc(14px + env(safe-area-inset-bottom, 0px));
+  --scene-top: calc(82px + env(safe-area-inset-top, 0px));
+  --scene-bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+}
+body { min-width: 0; }
+.main { margin: 0 auto; width: 100%; max-width: 1320px; padding: 24px clamp(16px, 4vw, 56px) calc(108px + env(safe-area-inset-bottom, 0px)); }
+.topbar { gap: 14px; margin-bottom: 26px; padding: 0; }
+.header-identity { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.brand { border: 0; background: none; font: 800 24px/1 Manrope, sans-serif; color: #f6f8fa; cursor: pointer; padding: 0; margin: 0; gap: 8px; flex: none; }
+.brand span { width: 34px; height: 34px; background: #36b9ee; color: #fff; border-radius: 11px; font: 800 21px/1 Manrope, sans-serif; }
+.header-copy { min-width: 0; }
+.header-copy .overline { font-size: 9px; line-height: 1.3; letter-spacing: .9px; }
+.header-copy h1 { font-size: 21px; line-height: 1.15; overflow-wrap: anywhere; }
+.top-right { gap: 10px; flex: none; }
+.scene-weather, .account-menu summary, .scene-reset {
+  color: #f2f5f7; border: 1px solid rgba(255,255,255,.19); background: rgba(10,18,25,.67); border-radius: 14px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); min-height: 44px; cursor: pointer;
+}
+.scene-weather { display: none; padding: 8px 12px; align-items: center; gap: 9px; text-align: left; }
+.scene-weather .weather-symbol { color: #ffdd9c; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.scene-weather b { display: block; font: 700 17px/1 Manrope,sans-serif; }
+.scene-weather small { display: block; font-size: 10px; color: #d8dfe6; margin-top: 3px; max-width: 130px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.scene-weather .weather-mobile-label { display: none; }
+.account-menu { position: relative; }
+.account-menu summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font: 600 12px 'DM Sans',sans-serif; list-style: none; user-select: none; }
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-menu svg,.scene-reset svg,.floating-nav svg { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.account-popover { position: absolute; right: 0; top: calc(100% + 10px); width: max-content; min-width: 222px; max-width: min(300px, calc(100vw - 32px)); background: #19222b; border: 1px solid #43505d; border-radius: 15px; padding: 15px; box-shadow: 0 12px 28px #0005; color: #edf2f7; z-index: 8; }
+.account-popover > b { font: 700 13px Manrope,sans-serif; display: block; margin-bottom: 12px; }
+.account-popover #google-account { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.account-popover .google-profile-info { display: grid; max-width: 145px; min-width: 0; }
+.account-popover .google-profile-info b { overflow-wrap: anywhere; }
+.account-popover #google-account .btn { min-height: 36px; }
+/* No sidebar or large navigation bar occupies the stage. */
+.floating-nav {
+  position: fixed; z-index: 6; left: 50%; bottom: var(--dock-offset); transform: translateX(-50%);
+  width: min(490px, calc(100% - 24px)); display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px;
+  padding: 6px; border: 1px solid rgba(205,225,238,.20); border-radius: 23px; box-shadow: 0 10px 32px #0004;
+  background: rgba(13,23,29,.76); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+}
+.floating-nav .nav {
+  min-width: 0; min-height: 51px; border-radius: 16px; padding: 7px 2px; color: #d5dfe7;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  font: 600 11px/1 'DM Sans',sans-serif; text-align: center; background: transparent; cursor: pointer;
+}
+.floating-nav .nav.active { color: #81dbff; background: rgba(56,189,248,.14); box-shadow: inset 0 0 0 1px rgba(129,219,255,.2); }
+.floating-nav .nav:hover { color: #fff; background: rgba(255,255,255,.09); }
+.floating-nav .nav.active:hover { color: #81dbff; background: rgba(56,189,248,.19); }
+.floating-nav .nav:focus-visible,.scene-weather:focus-visible,.scene-reset:focus-visible,.account-menu summary:focus-visible,.brand:focus-visible { outline: 2px solid #81dbff; outline-offset: 3px; }
+.home-active .main { padding: 0 0 calc(100px + env(safe-area-inset-bottom, 0px)); max-width: none; }
+.home-active .topbar {
+  position: absolute; z-index: 5; inset: 0 0 auto; margin: 0;
+  padding: calc(19px + env(safe-area-inset-top, 0px)) max(22px, env(safe-area-inset-right, 0px)) 16px max(22px, env(safe-area-inset-left, 0px));
+  color: white;
+}
+.home-active .header-copy h1 { font-size: 17px; color: #fff; margin-top: 4px; }
+.home-active .header-copy .overline { color: #e1e9ee; text-shadow: 0 1px 8px #0008; }
+.home-active .scene-weather { display: flex; }
+.home-stage {
+  position: relative; height: 100vh; height: 100dvh; width: 100%; isolation: isolate; overflow: hidden;
+  background: #102b43 url("assets/vesti-landscape-evening.png") center 58% / cover no-repeat;
+}
+.home-stage::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg,rgba(4,12,20,.51),transparent 24%,transparent 67%,rgba(4,11,16,.72) 100%);
+}
+.home-stage .mini-viewer {
+  position: absolute; inset: var(--scene-top) 0 var(--scene-bottom); height: auto; min-height: 0; border: 0; border-radius: 0; margin: 0;
+  background: transparent; overflow: hidden; z-index: 1;
+}
+.home-stage .three-view, .home-stage canvas { width: 100%; height: 100%; display: block; }
+.home-stage .three-view { overflow: hidden; }
+
+/* Full-body model stays above the touch navigation. */
+.scene-caption {
+  position: absolute; z-index: 2; left: 50%; bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100% - 26px);
+  color: #f4f7fa; text-shadow: 0 2px 9px #000; white-space: nowrap;
+}
+.scene-caption-copy { text-align: center; min-width: 0; }
+.scene-caption-copy b,.scene-caption-copy small { display: block; }
+.scene-caption-copy b { font: 700 13px/1.35 Manrope,sans-serif; overflow: hidden; text-overflow: ellipsis; }
+.scene-caption-copy small { font-size: 10px; color: #dde5ea; line-height: 1.35; }
+.scene-reset { display: grid; place-items: center; width: 36px; min-height: 36px; border-radius: 12px; padding: 0; flex: none; }
+.scene-reset svg { width: 18px; height: 18px; }
+.home-stage .static-avatar-preview { background: none; object-fit: contain; }
+.home-active #storage-status { position: absolute; z-index: 4; top: var(--scene-top); left: 50%; transform: translateX(-50%); width: min(640px, calc(100% - 32px)); max-height: 35dvh; overflow-y: auto; box-shadow: 0 5px 20px #0005; }
+.daily-overview { max-width: 1160px; margin: auto; padding: 32px clamp(16px, 4vw, 40px); scroll-margin-top: 15px; }
+.day-summary { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
+.day-summary h2 { margin: 0 0 5px; font: 700 22px Manrope,sans-serif; }
+.day-summary p { margin: 0; color: var(--muted); font-size: 12px; }
+.day-weather { display: flex; align-items: center; gap: 10px; }
+.day-weather > span { color: #ffdd9c; font-size: 28px; }
+.day-weather b { display: block; font: 700 24px Manrope,sans-serif; }
+.day-weather small { display: block; color: var(--muted); font-size: 11px; }
+.home-active footer { max-width: 1160px; padding-inline: clamp(16px, 4vw, 40px); margin: 0 auto; }
+.toast { bottom: calc(94px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 24px); text-align: center; }
+.fitting-grid { grid-template-columns: minmax(0,1.3fr) minmax(280px,.7fr); }
+.fitting-grid > * { min-width: 0; }
+@media (max-width: 760px) {
+  .main { padding: calc(18px + env(safe-area-inset-top, 0px)) 15px calc(108px + env(safe-area-inset-bottom, 0px)); }
+  .header-identity { gap: 9px; }
+  .brand { font-size: 21px; }
+  .brand span { width: 32px; height: 32px; }
+  body:not(.home-active) .brand { font-size: 0; }
+  .header-copy h1 { font-size: 17px; }
+  .header-copy .overline { font-size: 8px; }
+  .home-active .topbar { padding: calc(15px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 12px max(12px, env(safe-area-inset-left, 0px)); }
+  .home-active .header-identity { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .home-active .header-copy h1 { display: none; }
+  .home-active .header-copy .overline { font-size: 8px; letter-spacing: .45px; }
+  .top-right { gap: 7px; }
+  .scene-weather { padding: 7px 9px; gap: 6px; }
+  .scene-weather #mini-weather { display: none; }
+  .scene-weather .weather-mobile-label { display: block; font-size: 10px; }
+  .scene-weather .weather-symbol { width: 20px; height: 20px; }
+  .scene-weather b { font-size: 15px; }
+  .account-menu summary { padding: 10px; min-width: 44px; justify-content: center; }
+  .account-menu summary > span { display: none; }
+  .scene-caption { gap: 8px; }
+  .scene-caption-copy b { font-size: 12px; }
+  .scene-caption-copy small { font-size: 10px; }
+  .scene-reset { min-height: 44px; width: 44px; }
+  .floating-nav .nav { font-size: 10px; min-height: 52px; gap: 4px; }
+  .floating-nav { padding: 5px; border-radius: 20px; gap: 1px; }
+  .fitting-grid { grid-template-columns: minmax(0,1fr); }
+  .daily-overview .idea-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .daily-overview .idea-grid article:last-child { display: block; }
+  .daily-overview .idea-art { font-size: clamp(17px, 5vw, 30px); gap: 4px; }
+}
+@media (max-width: 360px) {
+  .home-active .header-copy .overline { max-width: 133px; }
+  .scene-weather .weather-mobile-label { display: none; }
+  .floating-nav .nav { font-size: 9px; }
+  .scene-caption-copy small { font-size: 9px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --scene-top: calc(62px + env(safe-area-inset-top, 0px)); --scene-bottom: calc(81px + env(safe-area-inset-bottom, 0px)); --dock-offset: calc(5px + env(safe-area-inset-bottom, 0px)); }
+  .home-active .topbar { padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
+  .home-active .header-copy h1 { display: none; }
+  .floating-nav .nav { min-height: 40px; padding: 3px 2px; gap: 3px; }
+  .floating-nav svg { width: 18px; height: 18px; }
+  .floating-nav { padding: 4px; }
+  .scene-caption { bottom: calc(57px + env(safe-area-inset-bottom, 0px)); }
+  .scene-reset { width: 30px; min-height: 30px; }
+  .scene-caption-copy small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }

@@ -40,10 +40,12 @@ for name in ['top','bottom','footwear']:
     assert (ROOT/f'src/assets/tints/{name}.jpg').read_bytes().startswith(b'\xff\xd8')
 class Collector(HTMLParser):
     def __init__(self):
-        super().__init__();self.ids=[];self.opts=defaultdict(set);self.accessories=set();self.select=None
+        super().__init__();self.ids=[];self.opts=defaultdict(set);self.accessories=set();self.navs=[];self.classes=set();self.select=None
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
         if 'id' in a:self.ids.append(a['id'])
+        self.classes.update(a.get('class','').split())
+        if tag=='button' and 'data-page' in a:self.navs.append(a['data-page'])
         if tag=='select':self.select=a.get('id')
         if tag=='option' and self.select:self.opts[self.select].add(a.get('value'))
         if tag=='input' and 'data-accessory' in a:self.accessories.add(a['data-accessory'])
@@ -54,6 +56,10 @@ assert not [k for k,v in Counter(parser.ids).items() if v>1]
 assert parser.opts['avatar-choice']=={'vesti','vesti_female'}
 assert parser.accessories==catalog['accessory']
 assert 'manual-avatar-options' not in parser.ids
+assert parser.navs==['inicio','provador','armario','looks','agenda','amigos']
+assert {'home-stage','floating-nav','scene-caption'} <= parser.classes
+assert 'sidebar' not in parser.classes
+assert {'mini-three','home-reset','open-today','account-menu','daily-overview'} <= set(parser.ids)
 for cat in ['hair','top','bottom','footwear']:
     assert f'vesti-color-{cat}' in parser.ids and f'vesti-source-{cat}' in parser.ids
     assert parser.opts[f'vesti-choice-{cat}']==catalog[cat]|({'original'} if cat=='hair' else set())

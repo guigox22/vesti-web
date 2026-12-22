@@ -1,6 +1,14 @@
-# Vesti Web — versão 0.6.0
+# Vesti Web — versão 0.6.1
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Tela inicial imersiva (0.6.1)
+- Paisagem em toda a área visível, com personagem centralizado e câmera ajustada pela dimensão real do modelo.
+- Navegação flutuante com seis atalhos, disponível no desktop e no celular, sem sidebar.
+- Clima e conta no cenário; o botão do clima leva às sugestões e aos compromissos abaixo da primeira tela.
+- Mantém o provador, o armário, os looks, a agenda e os amigos. Não modifica os assets dos avatares nem o formato de armazenamento.
+- A imagem estática de fallback continua disponível se WebGL estiver indisponível; o personagem personalizável exige WebGL.
+- Verificação em Chromium com WebGL e GLBs reais: 1440×900, 390×844, 320×568 e 844×390; enquadramento dos dois avatares, proporções, centralização, navegação, conta, acesso ao clima e fluxo de peças/looks. Clima e Google foram simulados, fontes e módulos CDN substituídos por recursos locais; aparelhos físicos ainda precisam de validação.
 
 ## Avatar Vesti 01 — versão 0.5
 - Apenas dois personagens integrados: **Vesti Avatar 01 · Masculino** (base de 1,80 m) e **Vesti Avatar 01 · Feminino** (adaptação de proporções, 1,68 m). Os antigos Casual Walker, Hiker e manequim procedural foram removidos do provador.
