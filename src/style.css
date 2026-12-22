@@ -47,3 +47,11 @@
 #viewer-loading #retry-avatar{pointer-events:auto}
 .upload-model.is-disabled{opacity:.5;cursor:not-allowed}
 #webgl-note{font-size:11px;line-height:1.6;margin:12px 0}
+
+/* Storage recovery and write errors are visible even after a toast fades. */
+.storage-status{border:1px solid #a66c32;border-radius:10px;padding:12px 15px;margin:0 0 16px;background:#292118;color:#f6dfba;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.storage-status p{margin:0}.storage-status ul{margin:8px 0 0;padding-left:18px}
+.storage-form-error{margin:14px 0;color:#ffb4a4;font-size:12px;line-height:1.5}
+.wardrobe-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+button:disabled{opacity:.6;cursor:not-allowed}
+@media(max-width:700px){.wardrobe-actions{justify-content:flex-start}.storage-status{font-size:12px}}

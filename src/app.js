@@ -1,4 +1,5 @@
 import './google-config.js';
+import {openVestiStore,withWardrobeItem,withoutWardrobeItem,withLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=052';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -9,10 +10,34 @@ import {variantPalette,variantSlots,defaultCustomization,sanitizeCustomization,s
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const emoji={'Parte de cima':'👕','Parte de baixo':'👖','Calçado':'👟','Acessório':'⌚','Agasalho':'🧥'};
-let activeFilter='Todas', wardrobe=loadWardrobe(), savedLooks=JSON.parse(localStorage.getItem('vestiLooks')||'[]'), avatarModelUrl=null, avatarScenes=[];
-function loadWardrobe(){try{return JSON.parse(localStorage.getItem('vestiWardrobe')||'[]')}catch{return []}}
-function persistWardrobe(){try{localStorage.setItem('vestiWardrobe',JSON.stringify(wardrobe))}catch{toast('Armazenamento local cheio. Remova fotos grandes e tente novamente.')}}
-function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2400)}
+const dataStore=await openVestiStore();
+let data=dataStore.state,activeFilter='Todas',wardrobe=data.wardrobe,savedLooks=data.looks,avatarScenes=[],writing=false,writeError='';
+function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),3500)}
+function showStorageStatus(message){
+ const banner=$('#storage-status'),details=$('#storage-details');
+ banner.hidden=false;$('#storage-message').textContent=message;details.replaceChildren();
+ for(const issue of data.recovery){const li=document.createElement('li');li.textContent=issue;details.append(li)}
+ details.hidden=!data.recovery.length;
+}
+if(dataStore.readOnly)showStorageStatus(dataStore.message);
+else if(data.recovery.length)showStorageStatus('Alguns dados antigos precisaram de recuperação. Os registros originais foram preservados. Você pode exportar o backup.');
+async function persistChange(transform){
+ if(writing){writeError='Aguarde a gravação anterior.';toast(writeError);return false}
+ writing=true;writeError='';
+ try{const candidate=transform(data);data=await dataStore.save(candidate);wardrobe=data.wardrobe;savedLooks=data.looks;return true}
+ catch(err){
+  writeError=err instanceof StorageConflict?err.message:err?.name==='QuotaExceededError'?'Espaço insuficiente no navegador. Nenhuma alteração foi salva.':dataStore.readOnly?'Armazenamento indisponível. Nenhuma alteração foi salva.':(err?.message||'Não foi possível gravar')+' Nenhuma alteração foi salva.';
+  if(err instanceof StorageConflict||dataStore.readOnly)showStorageStatus(writeError);
+  toast(writeError);return false;
+ }finally{writing=false}
+}
+$('#export-storage').onclick=()=>{
+ // Explicit local export; includes raw migration backup even if a legacy JSON is malformed.
+ const legacy={};for(const key of ['vestiWardrobe','vestiLooks','vestiAvatarSettings'])try{legacy[key]=localStorage.getItem(key)}catch{legacy[key]=null}
+ const blob=new Blob([JSON.stringify({exportVersion:1,exportedAt:new Date().toISOString(),state:data,legacy},null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vesti-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ toast('Backup exportado. Guarde o arquivo em segurança: ele pode conter suas fotos.');
+};
 function navigate(page){$$('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===page));const titles={inicio:'Bom dia!',provador:'Seu provador virtual',armario:'Meu guarda-roupa',looks:'Looks salvos',agenda:'Agenda inteligente',amigos:'Seus amigos'};$('#greeting').textContent=titles[page]||'Vesti';if(page==='provador'||page==='inicio')setTimeout(()=>avatarScenes.forEach(s=>s.resize()),50);window.scrollTo({top:0,behavior:'smooth'})}
 $$('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));$$('[data-open]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.open)));
 
@@ -132,7 +157,7 @@ function updateAvatarSettings(){
  $('#body-output').textContent=shape===0?'Padrão':shape<0?'Mais esguio':'Mais largo';$('#height-output').textContent=Math.round(height*100)+'%';
 }
 function restoreAvatarSettings(){
- let saved={};try{saved=JSON.parse(localStorage.getItem('vestiAvatarSettings')||'{}')||{}}catch{}
+ const saved=data.avatarSettings;
  for(const key of Object.keys(avatarPresets))customizations[key]=sanitizeCustomization(key,saved.customizations?.[key]||(key==='vesti'?{colors:saved.outfitColors}:null));
  const key=saved.preset==='feminino'||saved.preset==='vesti_female'?'vesti_female':'vesti';
  if(saved.shape!==undefined)$('#body-shape').value=saved.shape;if(saved.height!==undefined)$('#height-shape').value=saved.height;
@@ -178,22 +203,61 @@ const resetAvatar=()=>{
  if(selectedPreset!==key||loadedPreset!==key)setPreset(key);else{applyCustomization();updateAvatarSettings();playAvatarAnimation('idle')}
 };
 $('#reset-avatar').onclick=resetAvatar;$('#reset-avatar-top').onclick=resetAvatar;
-$('#save-avatar').onclick=()=>{
- const settings={build:'0.5',customizations,preset:$('#avatar-choice').value,shape:$('#body-shape').value,height:$('#height-shape').value,animation:$('#animation-choice').value};
- try{localStorage.setItem('vestiAvatarSettings',JSON.stringify(settings));toast('Configuração dos personagens salva neste dispositivo.')}catch{toast('Não foi possível salvar. Verifique o armazenamento do navegador.')}
+$('#save-avatar').onclick=async()=>{
+ if(selectedPreset==='importado'){toast('O GLB importado ainda não pode ser salvo. Selecione um dos avatares Vesti para salvar a configuração.');return}
+ const button=$('#save-avatar');button.disabled=true;
+ const settings={build:'0.5.2',customizations,preset:selectedPreset,shape:$('#body-shape').value,height:$('#height-shape').value,animation:$('#animation-choice').value};
+ try{if(await persistChange(current=>withAvatarSettings(current,settings)))toast('Configuração dos personagens salva neste dispositivo.')}finally{button.disabled=false}
 };
 $('#reference-photos').onchange=e=>{const files=[...e.target.files].slice(0,4);$('#photo-preview').innerHTML='';files.forEach(f=>{const img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt='Foto de referência';$('#photo-preview').append(img)});if(files.length)toast('Fotos carregadas localmente. Ainda não foram enviadas para geração do avatar.')};$('#avatar-provider').onclick=()=>window.open('https://avatarsdk.com/metaperson-creator/','_blank','noopener');
 
-// Wardrobe data and forms
-const dialog=$('#item-dialog');function openDialog(){dialog.showModal()}$('#add-item').onclick=$('#first-item').onclick=openDialog;$('#close-dialog').onclick=$('#cancel-dialog').onclick=()=>dialog.close();
+// Wardrobe: only the confirmed database snapshot is rendered.
+const dialog=$('#item-dialog'),form=$('#item-form');let formBusy=false;
+function showItemError(message=''){$('#item-error').textContent=message;$('#item-error').hidden=!message}
+function openDialog(){showItemError();dialog.showModal()}
+$('#add-item').onclick=$('#first-item').onclick=openDialog;
+$('#close-dialog').onclick=$('#cancel-dialog').onclick=()=>{if(!formBusy)dialog.close()};
+dialog.addEventListener('cancel',e=>{if(formBusy)e.preventDefault()});
 $('#item-color').addEventListener('input',e=>{const color=colorFromName(e.target.value);if(color)$('#item-preview-color').value=color});
-$('#item-form').addEventListener('submit',e=>{e.preventDefault();const file=$('#item-photo').files[0];const item={id:crypto.randomUUID(),name:$('#item-name').value,category:$('#item-category').value,color:$('#item-color').value||'Sem cor',previewColor:$('#item-preview-color').value,style:$('#item-style').value,season:$('#item-season').value,photo:null};const save=()=>{wardrobe.unshift(item);persistWardrobe();renderWardrobe();dialog.close();e.target.reset();toast('Peça adicionada ao seu armário!')};if(file){if(file.size>1.5*1024*1024){toast('Use uma foto de até 1,5 MB nesta versão.');return}const reader=new FileReader();reader.onload=()=>{item.photo=reader.result;save()};reader.readAsDataURL(file)}else save()});
-function renderWardrobe(){const q=$('#search-items').value.toLowerCase();const shown=wardrobe.filter(x=>(activeFilter==='Todas'||x.category===activeFilter)&&`${x.name} ${x.color} ${x.style}`.toLowerCase().includes(q));$('#wardrobe-grid').innerHTML=shown.map(x=>`<article class="clothing-card"><div class="clothing-art">${x.photo?`<img src="${x.photo}" alt="${escapeHtml(x.name)}">`:emoji[x.category]||'👔'}</div><div class="clothing-info"><button class="delete-item" data-remove="${x.id}" aria-label="Excluir">×</button><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.color)} • ${escapeHtml(x.category)}</small></div></article>`).join('');$('#wardrobe-empty').hidden=wardrobe.length!==0;$('#wardrobe-grid').hidden=wardrobe.length===0;$$('[data-remove]').forEach(b=>b.onclick=()=>{wardrobe=wardrobe.filter(x=>x.id!==b.dataset.remove);persistWardrobe();renderWardrobe();toast('Peça removida')});populateTryOn()}
+function readPhoto(file){
+ if(!file)return Promise.resolve(null);
+ if(file.size>1.5*1024*1024)return Promise.reject(Error('Use uma foto de até 1,5 MB nesta versão.'));
+ return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{isPhoto(reader.result)?resolve(reader.result):reject(Error('Escolha uma imagem válida (JPEG, PNG, WebP ou outro formato raster).'))};reader.onerror=()=>reject(Error('Não foi possível ler a foto.'));reader.onabort=()=>reject(Error('Leitura da foto cancelada.'));reader.readAsDataURL(file)});
+}
+form.addEventListener('submit',async e=>{
+ e.preventDefault();if(formBusy)return;formBusy=true;showItemError();
+ const submit=form.querySelector('button[type="submit"]'),buttons=[submit,$('#close-dialog'),$('#cancel-dialog')];buttons.forEach(b=>b.disabled=true);
+ try{
+  const name=$('#item-name').value.trim();if(!name)throw Error('Informe o nome da peça.');
+  const item={id:crypto.randomUUID(),name,category:$('#item-category').value,color:$('#item-color').value||'Sem cor',previewColor:$('#item-preview-color').value,style:$('#item-style').value,season:$('#item-season').value};
+  const photo=await readPhoto($('#item-photo').files[0]);
+  if(await persistChange(current=>withWardrobeItem(current,item,photo))){renderWardrobe();dialog.close();form.reset();toast('Peça adicionada ao seu armário!')}
+  else showItemError(writeError);
+ }catch(err){showItemError(err.message||'Não foi possível adicionar a peça.')}
+ finally{formBusy=false;buttons.forEach(b=>b.disabled=false)}
+});
+function renderWardrobe(){
+ const q=$('#search-items').value.toLowerCase(),shown=wardrobe.filter(x=>(activeFilter==='Todas'||x.category===activeFilter)&&`${x.name} ${x.color} ${x.style}`.toLowerCase().includes(q));
+ $('#wardrobe-grid').innerHTML=shown.map(x=>{const photo=photoFor(data,x);return `<article class="clothing-card"><div class="clothing-art">${photo?`<img src="${escapeHtml(photo)}" alt="${escapeHtml(x.name)}">`:emoji[x.category]||'👔'}</div><div class="clothing-info"><button class="delete-item" data-remove="${escapeHtml(x.id)}" aria-label="Excluir">×</button><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.color)} • ${escapeHtml(x.category)}</small></div></article>`}).join('');
+ $('#wardrobe-empty').hidden=wardrobe.length!==0;$('#wardrobe-grid').hidden=wardrobe.length===0;
+ $$('[data-remove]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{if(await persistChange(current=>withoutWardrobeItem(current,b.dataset.remove))){renderWardrobe();toast('Peça removida')}}finally{b.disabled=false}});
+ populateTryOn()
+}
 function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function populateTryOn(){const map={'Parte de cima':'#try-top','Parte de baixo':'#try-bottom','Calçado':'#try-shoes'};Object.entries(map).forEach(([cat,id])=>{const el=$(id),v=el.value;el.innerHTML='<option value="">Selecione uma peça</option>'+wardrobe.filter(x=>x.category===cat).map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('');el.value=v});applyOutfitColors()}
+function populateTryOn(){const map={'Parte de cima':'#try-top','Parte de baixo':'#try-bottom','Calçado':'#try-shoes'};Object.entries(map).forEach(([cat,id])=>{const el=$(id),v=el.value;el.replaceChildren(new Option('Selecione uma peça',''),...wardrobe.filter(x=>x.category===cat).map(x=>new Option(x.name,x.id)));el.value=v});applyOutfitColors()}
 $('#search-items').oninput=renderWardrobe;$$('[data-filter]').forEach(b=>b.onclick=()=>{activeFilter=b.dataset.filter;$$('.filter').forEach(x=>x.classList.toggle('active',x===b));renderWardrobe()});
-function renderLooks(){const grid=$('#saved-grid');if(!savedLooks.length){grid.innerHTML='<div class="empty-state"><span>♡</span><b>Nenhum look salvo</b><p>Monte uma combinação no provador e salve aqui.</p></div>';return}grid.innerHTML=savedLooks.map((look,i)=>`<article class="clothing-card"><div class="clothing-art">${look.items.map(x=>emoji[x.category]||'✨').join(' ')}</div><div class="clothing-info"><button class="delete-item" data-look-remove="${i}">×</button><b>${escapeHtml(look.name)}</b><small>${escapeHtml(look.items.map(x=>x.name).join(' • '))}</small></div></article>`).join('');$$('[data-look-remove]').forEach(b=>b.onclick=()=>{savedLooks.splice(+b.dataset.lookRemove,1);localStorage.setItem('vestiLooks',JSON.stringify(savedLooks));renderLooks()})}
-$('#save-combination').onclick=()=>{const ids=['#try-top','#try-bottom','#try-shoes'].map(id=>$(id).value).filter(Boolean);if(!ids.length){toast('Escolha ao menos uma peça para montar o look.');return}const selected=ids.map(id=>wardrobe.find(x=>x.id===id)).filter(Boolean);savedLooks.unshift({name:'Look '+new Date().toLocaleDateString('pt-BR'),items:selected});localStorage.setItem('vestiLooks',JSON.stringify(savedLooks));renderLooks();navigate('looks');toast('Look salvo!')};
+function renderLooks(){
+ const grid=$('#saved-grid');
+ if(!savedLooks.length){grid.innerHTML='<div class="empty-state"><span>♡</span><b>Nenhum look salvo</b><p>Monte uma combinação no provador e salve aqui.</p></div>';return}
+ grid.innerHTML=savedLooks.map(look=>`<article class="clothing-card"><div class="clothing-art">${look.items.map(x=>emoji[x.category]||'✨').join(' ')}</div><div class="clothing-info"><button class="delete-item" data-look-remove="${escapeHtml(look.id)}" aria-label="Excluir look">×</button><b>${escapeHtml(look.name)}</b><small>${escapeHtml(look.items.map(x=>x.name).join(' • '))}</small></div></article>`).join('');
+ $$('[data-look-remove]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{if(await persistChange(current=>withoutLook(current,b.dataset.lookRemove))){renderLooks();toast('Look removido')}}finally{b.disabled=false}});
+}
+$('#save-combination').onclick=async()=>{
+ const ids=['#try-top','#try-bottom','#try-shoes'].map(id=>$(id).value).filter(Boolean);
+ if(!ids.length){toast('Escolha ao menos uma peça para montar o look.');return}
+ const b=$('#save-combination');b.disabled=true;
+ try{if(await persistChange(current=>withLook(current,ids,'Look '+new Date().toLocaleDateString('pt-BR')))){renderLooks();navigate('looks');toast('Look salvo!')}}finally{b.disabled=false}
+};
 
 // Weather: Open-Meteo live forecast, browser geolocation optional, São Paulo fallback.
 async function weather(){try{let lat=-23.5505,lon=-46.6333;try{const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:2500}));lat=p.coords.latitude;lon=p.coords.longitude;$('#weather-city').textContent='Sua localização'}catch{}const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`);if(!r.ok)throw Error('weather');const d=await r.json(),c=d.current,code=c.weather_code;let desc=code>=95?'Tempestade':code>=80?'Pancadas de chuva':code>=61?'Chuva':code>=51?'Garoa':code>=3?'Nublado':c.apparent_temperature>=29?'Quente e aberto':c.apparent_temperature<=17?'Fresco':'Parcialmente ensolarado';const temp=Math.round(c.temperature_2m)+'°';$('#today-temp').textContent=temp;$('#mini-temp').textContent=temp;$('#today-weather').textContent=desc+' • sensação '+Math.round(c.apparent_temperature)+'°';$('#mini-weather').textContent=desc;$('#date-label').textContent=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()).toUpperCase()}catch{$('#today-weather').textContent='Clima indisponível';$('#mini-weather').textContent='Sem conexão'}}

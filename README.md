@@ -1,4 +1,4 @@
-# Vesti Web — versão 0.5
+# Vesti Web — versão 0.5.2
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
 
@@ -28,11 +28,34 @@ Acesse `http://localhost:8000`.
 - Controles de proporção, altura visual, pose dos braços e customização de peças dos avatares Vesti.
 - Upload local de fotos de referência (prévia local, sem transmissão).
 - Cadastro de peças com categoria, cor, estilo, estação e foto.
-- Persistência local do catálogo e looks via `localStorage`.
+- Persistência local versionada de armário, looks, fotos e configurações dos avatares via IndexedDB (com migração de localStorage).
 - Seleção de peças para compor e salvar looks.
 - Consulta de clima Open-Meteo com localização opcional e fallback São Paulo.
 - Login de perfil com Google Identity Services, condicionado a configurar um OAuth Client ID público.
 - Telas de agenda e amigos preparadas, ainda sem backend.
+
+## Persistência e recuperação local (0.5.2)
+
+Esta etapa corrige FIX-01, FIX-02 e FIX-03 da investigação, e parte da migração local proposta. A base continua sendo a versão 0.5 com os dois avatares modulares.
+
+- **Migração não destrutiva:** na primeira abertura, as chaves antigas `vestiWardrobe`, `vestiLooks` e `vestiAvatarSettings` são lidas e convertidas para um documento versionado no IndexedDB (`vesti-local`). A migração é atômica, preserva as customizações masculina e feminina, recupera os registros reconhecíveis e sinaliza os inválidos. As chaves antigas não são apagadas nem alteradas; registros irrecuperáveis continuam disponíveis no backup original. Só ocorre uma migração inicial, não sincronização com versões antigas do app.
+- **Gravação confirmada:** adicionar/excluir peças, salvar/excluir looks e salvar configurações de avatar só atualiza o estado confirmado e anuncia sucesso após a transação do IndexedDB concluir. Falhas de gravação mantêm o formulário aberto, entradas e foto, estado anterior e possibilidade de tentar novamente. Armazenamento indisponível deixa os dados legados recuperáveis em modo leitura.
+- **Fotos centralizadas:** uma imagem raster é armazenada uma vez na coleção de fotos do novo documento; peças e looks referenciam o identificador. Compartilhar a mesma imagem não cria outra cópia. Looks preservam os metadados históricos mesmo se a peça for excluída; a referência mantém a foto até não haver mais peças/looks que a utilizem. As cópias antigas ainda podem existir no backup de localStorage.
+- **Concorrência:** gravações usam revisão esperada; outra aba não pode sobrescrever uma versão mais recente silenciosamente. Em conflito, recarregar o Vesti antes de salvar novamente.
+- **Exportar backup:** no guarda-roupa, exporte um JSON local com a base confirmada disponível e os valores legados originais, inclusive JSON danificado. Guarde-o em segurança, pois pode conter fotos. A reimportação automática e uma opção explícita para remover backup legado ainda são pendentes; não apague o armazenamento do navegador sem guardar o backup. A exclusão no catálogo novo não apaga o backup antigo.
+- **Limites:** o armazenamento permanece neste navegador/origem e não sincroniza com outros dispositivos, não é separado por conta Google e está sujeito a políticas de quota, privacidade e limpeza do navegador. A importação do arquivo GLB pessoal não é persistida; o botão de salvar não anuncia que salvou um GLB importado. O look completo (avatar, geometria e camadas) ainda não é reaplicável. A associação roupa/representação 3D, backend e ajustes corporais individuais por avatar permanecem etapas futuras.
+
+### Testar armazenamento
+
+```bash
+npm ci
+npm test
+python tests/check_vesti.py
+```
+
+Os testes de armazenamento usam `fake-indexeddb` somente no ambiente de testes, para migração/normalização, fotos duplicadas, histórico, transações abortadas, quota simulada, recarga e conflitos entre abas. O aplicativo publicado não depende de Node/NPM para funcionar.
+
+A verificação de integração foi executada em Chromium headless com viewport mobile, IndexedDB real e fallback estático (WebGL desativado): migração de JSON inválido sem alterar as chaves legadas, erro de quota simulado que preserva o formulário e a foto, nova tentativa, deduplicação, dois looks após reload, troca e persistência de cabelo do avatar feminino, tentativa de exclusão com erro e exportação do backup. Nenhum erro de execução JavaScript nessa sequência. Clima e Google foram substituídos por respostas de teste; não é validação de um aparelho físico ou dessas integrações externas.
 
 ## Limitações / o que não está conectado
 - Geração automática de avatar a partir de fotos: não ativada. MetaPerson oferece criação a partir de selfie e exportação GLB, mas integração empresarial/iframe/API depende de credenciais e plano elegível. Nunca inserir client secret no navegador.
