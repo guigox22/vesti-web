@@ -21,13 +21,15 @@ Acesse `http://localhost:8000`.
 - Persistência local do catálogo e looks via `localStorage`.
 - Seleção de peças para compor e salvar looks.
 - Consulta de clima Open-Meteo com localização opcional e fallback São Paulo.
+- Login de perfil com Google Identity Services, condicionado a configurar um OAuth Client ID público.
 - Telas de agenda e amigos preparadas, ainda sem backend.
 
 ## Limitações / o que não está conectado
 - Geração automática de avatar a partir de fotos: não ativada. MetaPerson oferece criação a partir de selfie e exportação GLB, mas integração empresarial/iframe/API depende de credenciais e plano elegível. Nunca inserir client secret no navegador.
 - A importação de GLB mostra o avatar, mas controles de corpo/pele não modificam automaticamente modelos externos; isso requer rig/blendshapes compatíveis e mapeamento.
 - As roupas do catálogo ainda são imagens e metadados. Vestir fisicamente o avatar requer assets 3D (GLB/GLTF), rigging/skin weights ou sistema de garment fitting, tamanhos e compatibilidade com o avatar. Uma foto 2D não se transforma automaticamente em roupa 3D fiel.
-- Google Calendar OAuth, login, sincronização, convites sociais e compartilhamento não estão conectados.
+- O login Google identifica e exibe o perfil apenas no navegador. Não cria uma sessão autenticada no servidor, nem sincroniza o armário entre dispositivos.
+- A leitura do Google Calendar, sincronização, convites sociais e compartilhamento ainda não estão conectados.
 - Dados são locais neste protótipo e não sincronizam entre dispositivos.
 
 ## Arquitetura recomendada para produto
@@ -60,3 +62,11 @@ A meta de representar 80% da aparência/roupa precisa ser validada com testes co
 ## Publicar no celular
 Este projeto é um site estático e pode ser publicado pelo GitHub Pages. O workflow em .github/workflows/deploy-pages.yml publica cada atualização enviada à branch main. No primeiro envio, habilite Pages em Settings → Pages → Build and deployment → GitHub Actions. O endereço ficará no formato https://guigox22.github.io/vesti-web/.
 O site publicado é público na internet. O catálogo e as fotos de referência continuam no armazenamento local do navegador; não inclua dados privados no código.
+
+## Configurar login Google
+1. No Google Cloud Console, crie um cliente OAuth 2.0 do tipo **Aplicativo da Web** e configure a tela de consentimento.
+2. Em **Origens JavaScript autorizadas**, adicione `https://guigox22.github.io` e, para desenvolvimento, `http://localhost:8000`.
+3. Cole o Client ID público em `src/google-config.js`. Não adicione `client_secret`, senha nem token ao projeto.
+4. Publique novamente. O usuário escolhe a conta e consente com o login Google; o Vesti mostra nome e e-mail no navegador.
+
+Para autenticação de verdade com sessão, dados sincronizados e acesso a APIs Google, o Vesti precisa de backend e validação do token. O login de perfil acima sozinho não protege dados nem cria contas persistentes.

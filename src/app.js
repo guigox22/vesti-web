@@ -1,3 +1,4 @@
+import './google-config.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -89,3 +90,29 @@ $('#save-combination').onclick=()=>{const ids=['#try-top','#try-bottom','#try-sh
 async function weather(){try{let lat=-23.5505,lon=-46.6333;try{const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:2500}));lat=p.coords.latitude;lon=p.coords.longitude;$('#weather-city').textContent='Sua localização'}catch{}const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`);if(!r.ok)throw Error('weather');const d=await r.json(),c=d.current,code=c.weather_code;let desc=code>=95?'Tempestade':code>=80?'Pancadas de chuva':code>=61?'Chuva':code>=51?'Garoa':code>=3?'Nublado':c.apparent_temperature>=29?'Quente e aberto':c.apparent_temperature<=17?'Fresco':'Parcialmente ensolarado';const temp=Math.round(c.temperature_2m)+'°';$('#today-temp').textContent=temp;$('#mini-temp').textContent=temp;$('#today-weather').textContent=desc+' • sensação '+Math.round(c.apparent_temperature)+'°';$('#mini-weather').textContent=desc;$('#date-label').textContent=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()).toUpperCase()}catch{$('#today-weather').textContent='Clima indisponível';$('#mini-weather').textContent='Sem conexão'}}
 $('#calendar-help').onclick=()=>alert('Integração planejada: criar um projeto no Google Cloud, ativar Google Calendar API, configurar OAuth 2.0 e implementar a troca segura de tokens no backend. Não coloque client_secret no frontend.');$('#invite').onclick=()=>toast('Convites serão ativados após configurar contas e backend social.');
 renderWardrobe();renderLooks();weather();
+
+// Google Identity Services: login de perfil sem armazenar ou publicar o ID token.
+const googleAccount = document.querySelector('#google-account');
+function showGoogleSetup(){toast('Configure o OAuth Client ID em src/google-config.js e cadastre o domínio do site no Google Cloud Console.');}
+function finishGoogleLogin(response){
+  try{
+    const payload=JSON.parse(decodeURIComponent(escape(atob(response.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));
+    const avatar=document.createElement('img');avatar.className='google-profile-photo';avatar.src=payload.picture||'';avatar.alt='';
+    const info=document.createElement('span');info.className='google-profile-info';
+    const name=document.createElement('b');name.textContent=payload.name||'Conta Google';
+    const email=document.createElement('small');email.textContent=payload.email||'';
+    info.append(name,email);const out=document.createElement('button');out.className='btn outline';out.type='button';out.textContent='Sair';out.onclick=()=>{google.accounts.id.disableAutoSelect();googleAccount.replaceChildren();showGoogleButton();document.querySelectorAll('.user-avatar').forEach(x=>x.textContent='G');toast('Sessão Google encerrada neste navegador.')};
+    googleAccount.replaceChildren(avatar,info,out);
+    document.querySelectorAll('.user-avatar').forEach(x=>{x.textContent=(payload.name||'G').trim().charAt(0).toUpperCase()});
+    toast('Conta Google conectada neste navegador.');
+  }catch{toast('Não foi possível ler o perfil retornado pelo Google.');}
+}
+function showGoogleButton(){
+  const clientId=window.VESTI_GOOGLE_CLIENT_ID;
+  if(!clientId){googleAccount.replaceChildren();const b=document.createElement('button');b.className='btn outline';b.type='button';b.textContent='Entrar com Google';b.onclick=showGoogleSetup;googleAccount.append(b);return;}
+  if(!window.google?.accounts?.id)return;
+  window.google.accounts.id.initialize({client_id:clientId,callback:finishGoogleLogin,auto_select:false});
+  googleAccount.replaceChildren();window.google.accounts.id.renderButton(googleAccount,{type:'standard',theme:'outline',size:'medium',shape:'pill',text:'signin_with',locale:'pt-BR'});
+}
+window.initVestiGoogle=showGoogleButton;
+showGoogleButton();
