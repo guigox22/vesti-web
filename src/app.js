@@ -1,7 +1,9 @@
 import './google-config.js';
 import {createCalendarSession,validDate,eventKeyValid} from './calendar.js?v=10';
 import {planLook,upcomingPlans,plansForEvent} from './calendar-plans.js?v=10';
-import {forecastURL,normalizeForecast,weatherDescription,localDate,nextDates,recommendOutfits} from './recommendations.js?v=09';
+import {forecastURL,normalizeForecast,weatherDescription,localDate,nextDates,recommendOutfits} from './recommendations.js?v=11';
+import {environmentFor,sceneLighting,phaseLabel,weatherLabel,environmentIcon} from './environment.js?v=11';
+import {createIdleMotion} from './idle-motion.js?v=11';
 import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=08';
 import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=07';
 import {optionsForCategory,representationFor,representationLabel,resolveWardrobeOutfit} from './wardrobe-3d.js?v=06';
@@ -62,7 +64,9 @@ function navigate(page){
  $('#account-menu').open=false;
  const titles={inicio:'Bom dia!',provador:'Seu provador virtual',armario:'Meu guarda-roupa',looks:'Looks salvos',agenda:'Agenda inteligente',amigos:'Seus amigos'};
  $('#greeting').textContent=titles[page]||'Vesti';
+ if(page==='inicio')updateEnvironment();
  window.scrollTo({top:0,behavior:'auto'});
+ updateMotionControl();
  if(page==='provador'||page==='inicio')requestAnimationFrame(()=>avatarScenes.forEach(s=>s.resize()));
 }
 $$('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
@@ -71,6 +75,37 @@ $('#open-today').onclick=()=>{agendaRecommendation=null;renderRecommendations();
 const accountMenu=$('#account-menu');
 document.addEventListener('pointerdown',e=>{if(accountMenu.open&&!accountMenu.contains(e.target))accountMenu.open=false});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&accountMenu.open){accountMenu.open=false;accountMenu.querySelector('summary').focus()}});
+// Home ambience and motion are independent of account data and saved looks.
+const stage=$('#home-stage'),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let motionPaused=false,stageVisible=true;
+const motionAllowed=()=>!motionPaused&&!reducedMotion.matches;
+function updateMotionControl(){
+ const button=$('#home-motion'),paused=!motionAllowed();
+ button.setAttribute('aria-pressed',String(paused));
+ const label=reducedMotion.matches?'Movimento reduzido pelo sistema':paused?'Retomar movimentos':'Pausar movimentos';
+ button.setAttribute('aria-label',label);button.title=label;button.disabled=reducedMotion.matches;
+ stage.dataset.playing=String(!document.hidden&&stageVisible&&document.body.classList.contains('home-active')&&motionAllowed());
+}
+$('#home-motion').onclick=()=>{motionPaused=!motionPaused;updateMotionControl()};
+reducedMotion.addEventListener('change',updateMotionControl);
+document.addEventListener('visibilitychange',updateMotionControl);
+if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{stageVisible=entry.isIntersecting;updateMotionControl()}).observe(stage);
+updateMotionControl();
+// Low-cost CSS particles: no images or network requests per drop.
+const drops=document.createDocumentFragment();
+for(let i=0;i<64;i++){
+ const drop=document.createElement('span');drop.className='weather-drop';
+ const rnd=k=>((i*97+k*83+i*k*17)%101)/101;
+ drop.style.setProperty('--x',(rnd(1)*116)+'%');
+ drop.style.setProperty('--still-y',(rnd(2)*100)+'%');
+ drop.style.setProperty('--length',(12+rnd(3)*26)+'px');
+ drop.style.setProperty('--size',(2+rnd(5)*3)+'px');
+ drop.style.setProperty('--alpha',String(.2+rnd(7)*.42));
+ drop.style.setProperty('--duration',(.7+rnd(8)*.85)+'s');
+ drop.style.setProperty('--delay',(-rnd(9)*7)+'s');
+ drops.append(drop);
+}
+$('#scene-weatherfx').append(drops);
 // Three.js avatar stage — only the two Vesti avatars are built in.
 function createViewer(containerId,mini=false){
  const el=$('#'+containerId),scene=new THREE.Scene();scene.background=null;
@@ -83,8 +118,18 @@ function createViewer(containerId,mini=false){
  }
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(Math.max(1,el.clientWidth),Math.max(1,el.clientHeight));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;el.appendChild(renderer.domElement);
  const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1.2,0);controls.minDistance=2.7;controls.maxDistance=8;controls.maxPolarAngle=Math.PI*.87;
- scene.add(new THREE.HemisphereLight(0xffffff,0x899486,1.25));const key=new THREE.DirectionalLight(0xfff4e8,2.0);key.position.set(3,5,4);scene.add(key);const fill=new THREE.DirectionalLight(0xdce9ff,.65);fill.position.set(-4,2,-3);scene.add(fill);
- let currentModel=null,mixer=null,clock=new THREE.Clock(),homeFit={height:2.35,width:1.42};
+ const hemisphere=new THREE.HemisphereLight(0xffffff,0x899486,1.25);scene.add(hemisphere);const key=new THREE.DirectionalLight(0xfff4e8,2.0);key.position.set(3,5,4);scene.add(key);const fill=new THREE.DirectionalLight(0xdce9ff,.65);fill.position.set(-4,2,-3);scene.add(fill);
+ let currentModel=null,mixer=null,idleMotion=null,naturalIdle=false,clock=new THREE.Clock(),homeFit={height:2.35,width:1.42};
+ let visible=true,lightTarget=null;
+ if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting}).observe(el);
+ const interpolateLights=delta=>{
+  if(!lightTarget)return;
+  const a=motionAllowed()?1-Math.exp(-delta*2.8):1;
+  hemisphere.color.lerp(lightTarget.sky,a);hemisphere.groundColor.lerp(lightTarget.ground,a);
+  hemisphere.intensity=THREE.MathUtils.lerp(hemisphere.intensity,lightTarget.hemisphere,a);
+  key.color.lerp(lightTarget.keyColor,a);key.intensity=THREE.MathUtils.lerp(key.intensity,lightTarget.key,a);
+  fill.color.lerp(lightTarget.fillColor,a);fill.intensity=THREE.MathUtils.lerp(fill.intensity,lightTarget.fill,a);
+ };
  const fitCamera=()=>{
   const aspect=camera.aspect||1,tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
   if(mini){
@@ -104,9 +149,16 @@ function createViewer(containerId,mini=false){
  };
  let lastWidth=0,lastHeight=0;
  const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h||w===lastWidth&&h===lastHeight)return;lastWidth=w;lastHeight=h;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);fitCamera()};new ResizeObserver(resize).observe(el);resize();
- let frame;const animate=()=>{frame=requestAnimationFrame(animate);const delta=Math.min(.05,clock.getDelta());if(!el.clientWidth||!el.clientHeight||!el.getClientRects().length)return;controls.update();if(mixer)mixer.update(delta);renderer.render(scene,camera)};animate();
+ const animate=()=>{requestAnimationFrame(animate);const delta=Math.min(.05,clock.getDelta());
+  if(document.hidden||!visible||!el.clientWidth||!el.clientHeight||!el.getClientRects().length)return;
+  controls.update();interpolateLights(delta);
+  if(motionAllowed()){if(naturalIdle)idleMotion?.update(delta);else if(mixer)mixer.update(delta)}
+  renderer.render(scene,camera);
+ };animate();
  const api={scene,camera,controls,renderer,root:null,animations:[],resize,reset(){fitCamera()},
- setModel(gltf,name){if(currentModel){releaseVesti(currentModel);scene.remove(currentModel)}currentModel=gltf.scene;mixer=null;api.animations=gltf.animations||[];if(api.animations.length)mixer=new THREE.AnimationMixer(currentModel);clock.start();
+ setAtmosphere(environment){if(!mini)return;const target=sceneLighting(environment);lightTarget={...target,sky:new THREE.Color(target.sky),ground:new THREE.Color(target.ground),keyColor:new THREE.Color(target.keyColor),fillColor:new THREE.Color(target.fillColor)}},
+ setIdleEnabled(enabled){naturalIdle=Boolean(enabled&&idleMotion);idleMotion?.reset()},
+ setModel(gltf,name){if(currentModel){releaseVesti(currentModel);scene.remove(currentModel)}currentModel=gltf.scene;mixer=null;idleMotion=createIdleMotion(currentModel);naturalIdle=Boolean(idleMotion);api.animations=gltf.animations||[];if(api.animations.length&&!idleMotion)mixer=new THREE.AnimationMixer(currentModel);clock.start();
  currentModel.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);if(!Number.isFinite(max)||max<.00001)throw Error('Modelo sem dimensões válidas');api.baseScale=2.35/max;currentModel.scale.setScalar(api.baseScale);currentModel.userData.vestiBaseScale=api.baseScale;currentModel.position.set(-center.x*api.baseScale,-box.min.y*api.baseScale,-center.z*api.baseScale);scene.add(currentModel);api.root=currentModel;if(mini){homeFit={height:size.y*api.baseScale,width:Math.hypot(size.x,size.z)*api.baseScale};fitCamera()}api.playAnimation('idle');$('#model-name').textContent=name;$('#avatar-status').textContent=name;$('#viewer-loading').style.display='none';},
  playAnimation(name){if(!mixer)return;const clip=api.animations.find(a=>a.name.toLowerCase().includes(name.toLowerCase()));if(!clip)return;mixer.stopAllAction();mixer.clipAction(clip).play();},
 
@@ -221,7 +273,7 @@ function setPreset(key){
  });
 }
 function playAvatarAnimation(name){
- if(config()&&loadedPreset===selectedPreset){avatarScenes.forEach(v=>setVestiPose(v.root,name==='vesti_pose'));return}
+ if(config()&&loadedPreset===selectedPreset){avatarScenes.forEach(v=>{v.setIdleEnabled?.(name==='idle');setVestiPose(v.root,name==='vesti_pose')});return}
  if(selectedPreset==='importado'){mainViewer.playAnimation(name);miniViewer.playAnimation(name)}
 }
 function updateAvatarSettings(){
@@ -234,7 +286,7 @@ function restoreAvatarSettings(){
  for(const key of Object.keys(avatarPresets))customizations[key]=sanitizeCustomization(key,saved.customizations?.[key]||(key==='vesti'?{colors:saved.outfitColors}:null));
  const key=saved.preset==='feminino'||saved.preset==='vesti_female'?'vesti_female':'vesti';
  if(saved.shape!==undefined)$('#body-shape').value=saved.shape;if(saved.height!==undefined)$('#height-shape').value=saved.height;
- if(saved.animation==='vesti_pose')$('#animation-choice').value=saved.animation;
+ $('#animation-choice').value=saved.animation==='vesti_pose'?'vesti_pose':'idle';
  setPreset(key);updateAvatarSettings();
 }
 restoreAvatarSettings();
@@ -457,12 +509,29 @@ lookForm.addEventListener('submit',async e=>{
 // Weather and recommendations. Only the optional geographic coordinates go to
 // Open-Meteo; matching is performed locally on the confirmed wardrobe snapshot.
 const referenceLocation={latitude:-23.5505,longitude:-46.6333,label:'São Paulo, SP · referência'};
-let weatherLocation=referenceLocation,forecast=null,weatherPending=false,weatherRequest=0,weatherController=null;
+let weatherLocation=referenceLocation,forecast=null,weatherPending=false,weatherRequest=0,weatherController=null,lastWeatherAttempt=0;
 const daySelect=$('#recommendation-date'),occasionSelect=$('#recommendation-occasion');
 function updateForecastDates(){
  const old=daySelect.value,first=forecast?.days[0]?.date||localDate(),dates=nextDates(first);
  daySelect.replaceChildren(...dates.map((date,index)=>new Option((index===0?'Hoje':index===1?'Amanhã':new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z')))+' · '+date.slice(8,10)+'/'+date.slice(5,7),date)));
  if(dates.includes(old))daySelect.value=old;
+}
+let visualEnvironmentKey='';
+function updateEnvironment(){
+ const env=environmentFor(forecast,new Date(),weatherLocation===referenceLocation?'America/Sao_Paulo':null);
+ stage.dataset.phase=env.phase;stage.dataset.weather=env.weather;
+ const visualKey=env.phase+':'+env.weather;
+ if(visualKey!==visualEnvironmentKey){
+  visualEnvironmentKey=visualKey;
+  miniViewer.setAtmosphere?.(env);
+  const icon=$('#open-today .weather-symbol');
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',environmentIcon(env));icon.replaceChildren(path);
+ }
+ const period=phaseLabel[env.phase],condition=weatherLabel[env.weather];
+ $('.weather-mobile-label').textContent=period;
+ $('#open-today').title=weatherLocation.label+' · '+period+(env.precise?'':' (horário aproximado)')+' · '+condition;
+ // The greeting follows the same period as the landscape; other screens keep their own title.
+ if(document.body.classList.contains('home-active'))$('#greeting').textContent=env.phase==='night'?'Boa noite!':env.phase==='dusk'?'Boa tarde!':env.phase==='dawn'?'Bom dia!':env.minute>=720?'Boa tarde!':'Bom dia!';
 }
 function showForecastSummary(){
  const day=forecast?.days.find(d=>d.date===daySelect.value),current=forecast?.current;
@@ -472,7 +541,7 @@ function showForecastSummary(){
  const nowDescription=current?weatherDescription(current.code)+(current.feels===null?'':' · sensação '+Math.round(current.feels)+'°'):forecast?.days[0]?'Máxima prevista · '+weatherDescription(forecast.days[0].code):weatherPending?'Buscando previsão…':'Clima indisponível';
  $('#today-weather').textContent=nowDescription;$('#mini-weather').textContent=current?weatherDescription(current.code):forecast?.days[0]?'Máxima prevista':weatherPending?'Consultando clima':'Sem previsão';
  $('#weather-symbol-large').textContent=current?.code===0?'☀':[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(current?.code)?'☂':'☁';
- return day;
+ updateEnvironment();return day;
 }
 function tryRecommendation(items,date){
  if(items.some(item=>!wardrobe.some(current=>current.id===item.id))){renderRecommendations();toast('O armário foi alterado; escolha uma sugestão atualizada.');return}
@@ -515,17 +584,29 @@ function renderRecommendations(){
 }
 async function loadWeather(location=weatherLocation){
  const id=++weatherRequest;weatherController?.abort();const controller=new AbortController();weatherController=controller;
- weatherLocation=location;weatherPending=true;forecast=null;$('#weather-city').textContent=location.label;$('#weather-updated').textContent='';updateForecastDates();renderRecommendations();
+ const sameLocation=location.latitude===weatherLocation.latitude&&location.longitude===weatherLocation.longitude;
+ weatherLocation=location;lastWeatherAttempt=Date.now();weatherPending=true;
+ // Do not flicker to a different landscape during a periodic refresh.
+ // Never show the former city's conditions after switching location.
+ if(!sameLocation)forecast=null;
+ $('#weather-city').textContent=location.label;$('#weather-updated').textContent='Atualizando previsão…';updateForecastDates();renderRecommendations();
  const timer=setTimeout(()=>controller.abort(),10000);
  try{
   const response=await fetch(forecastURL(location.latitude,location.longitude),{signal:controller.signal});
   if(!response.ok)throw Error('Clima indisponível');
   const next=normalizeForecast(await response.json());if(id!==weatherRequest)return;
   forecast=next;$('#weather-updated').textContent='Consultado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
- }catch{if(id!==weatherRequest)return;$('#weather-updated').textContent='Tente atualizar a previsão.'}
+ }catch{if(id!==weatherRequest)return;forecast=null;$('#weather-updated').textContent='Tente atualizar a previsão.'}
  finally{clearTimeout(timer);if(id===weatherRequest){weatherPending=false;updateForecastDates();renderRecommendations()}}
 }
 $('#weather-refresh').onclick=()=>loadWeather();
+const refreshEnvironment=()=>{
+ if(document.hidden)return;
+ updateEnvironment();
+ if(!weatherPending&&Date.now()-lastWeatherAttempt>=10*60*1000)loadWeather();
+};
+setInterval(refreshEnvironment,60*1000);
+document.addEventListener('visibilitychange',refreshEnvironment);
 $('#weather-location').onclick=async()=>{
  const button=$('#weather-location');button.disabled=true;
  try{

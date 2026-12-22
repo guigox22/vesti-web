@@ -1,0 +1,67 @@
+/* Same landscape and full-screen layout; separate photographic atmosphere,
+   non-interactive precipitation, and the existing transparent 3D canvas. */
+.home-stage { background: #243947; }
+.scene-landscape, .scene-landscape > span, .scene-haze, .scene-weatherfx {
+ position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+}
+.scene-landscape { z-index: -1; }
+.scene-landscape > span {
+ background-position: center 58%; background-size: cover; background-repeat: no-repeat;
+ opacity: 0; transition: opacity 1.15s ease, filter 1.15s ease;
+}
+.landscape-day { background-image: url("assets/vesti-landscape-day.webp"); }
+.landscape-twilight { background-image: url("assets/vesti-landscape-twilight.webp"); opacity: 1 !important; }
+.landscape-overcast { background-image: url("assets/vesti-landscape-overcast.webp"); }
+.landscape-night { background-image: url("assets/vesti-landscape-night.webp"); }
+.home-stage[data-phase="day"] .landscape-day { opacity: 1; z-index: 1; }
+.home-stage[data-phase="night"] .landscape-night { opacity: 1; z-index: 1; }
+.home-stage[data-phase="dawn"] .landscape-twilight { filter: brightness(1.26) saturate(.89); }
+.home-stage[data-phase="dusk"] .landscape-twilight { filter: saturate(1.12); }
+/* Overcast sky also blocks the stars and sun — weather and time combine. */
+.home-stage:is([data-weather="cloudy"],[data-weather="rain"],[data-weather="storm"],[data-weather="fog"],[data-weather="snow"]) .landscape-overcast { opacity: 1; z-index: 2; }
+.home-stage:is([data-phase="dawn"],[data-phase="dusk"]) .landscape-overcast { filter: brightness(.68) sepia(.12); }
+.home-stage[data-phase="night"] .landscape-overcast { filter: brightness(.35) saturate(.75) hue-rotate(8deg); }
+.scene-haze { z-index: -1; opacity: 0; transition: opacity 1s ease; background: linear-gradient(165deg,#8397a7a0,#596c8660 43%,#152a3740 80%); }
+.home-stage[data-weather="partly"] .scene-haze { opacity:.18; }
+.home-stage[data-weather="cloudy"] .scene-haze { opacity:.28; }
+.home-stage[data-weather="rain"] .scene-haze { opacity:.42; background:linear-gradient(170deg,#2b465c70,transparent 60%,#15354260); }
+.home-stage[data-weather="storm"] .scene-haze { opacity:.82; background:linear-gradient(180deg,#172336bd,#15233370 58%,#13233166); }
+.home-stage[data-weather="fog"] .scene-haze { opacity:.8; background:linear-gradient(180deg,#acb5bf28 10%,#b5c3cdba 52%,#c6d4d98c 64%,transparent 92%); }
+.home-stage[data-weather="snow"] .scene-haze { opacity:.58; background:linear-gradient(180deg,#d8e2e85e,#a1b3c08c 65%,#b5c7d44a); }
+.home-stage[data-weather="unknown"] .scene-haze { opacity:.25; background:linear-gradient(#73808f44,#28374511); }
+.home-stage[data-phase="night"] .scene-haze { opacity:.14; }
+.scene-weatherfx { z-index: 2; visibility: hidden; opacity: 0; }
+.home-stage:is([data-weather="rain"],[data-weather="storm"],[data-weather="snow"]) .scene-weatherfx { visibility: visible; opacity: 1; }
+.weather-drop {
+ position:absolute; left:var(--x); top:-12%; height:var(--length); width:1px;
+ background:linear-gradient(transparent,#d6edffba); opacity:var(--alpha); border-radius:2px;
+ transform:translate3d(0,0,0);
+ animation:vesti-rain var(--duration) linear var(--delay) infinite;
+ animation-play-state:paused;
+}
+.home-stage[data-weather="storm"] .weather-drop { width:1.5px; opacity:calc(var(--alpha) * 1.4); }
+.home-stage[data-weather="snow"] .weather-drop {
+ width:var(--size); height:var(--size); background:#ebf6ff; border-radius:50%;
+ animation-name:vesti-snow; animation-duration:calc(var(--duration) * 4.5);
+}
+.home-stage[data-playing="true"]:is([data-weather="rain"],[data-weather="storm"],[data-weather="snow"]) .weather-drop { animation-play-state:running; }
+@keyframes vesti-rain { to { transform:translate3d(-12vw,125vh,0); } }
+@keyframes vesti-snow { 0% {transform:translate3d(0,0,0)} 50% {transform:translate3d(5vw,65vh,0)} 100% {transform:translate3d(-3vw,125vh,0)} }
+.home-stage .scene-caption { z-index:3; }
+.scene-controls { display:flex; gap:6px; align-items:center; flex:none; }
+.scene-caption-copy { min-width:0; }
+#home-motion[aria-pressed="true"] .motion-pause,#home-motion[aria-pressed="false"] .motion-play { display:none; }
+#home-motion:disabled { opacity:.45; cursor:default; }
+.home-stage[data-playing="false"] .scene-landscape > span,.home-stage[data-playing="false"] .scene-haze { transition:none; }
+.home-active .header-copy h1,.home-active .brand { text-shadow:0 2px 9px #071523c9; }
+.home-active .scene-weather .weather-symbol { color:#e9f5ff; }
+@media(max-width:760px){
+ .scene-caption { white-space:normal; }
+ .scene-controls { gap:5px; }
+ .scene-caption-copy small { max-width: min(52vw,260px); }
+ .scene-weather .weather-mobile-label { max-width:58px; }
+}
+@media(prefers-reduced-motion:reduce){
+ .scene-landscape > span,.scene-haze {transition:none!important}
+ .weather-drop {animation:none!important;top:var(--still-y)}
+}

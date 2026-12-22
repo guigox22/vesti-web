@@ -1,6 +1,16 @@
-# Vesti Web — versão 0.10.0
+# Vesti Web — versão 0.11.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Cenário dinâmico e movimentos naturais (0.11.0)
+
+- A tela inicial preserva a paisagem imersiva e o personagem central. A mesma paisagem possui versões diurna, de crepúsculo, nublada e noturna (assets WebP locais); nebulosidade, nevoeiro, chuva, tempestade e neve combinam a imagem-base com filtros e partículas leves. A tempestade escurece a cena, sem strobo. Não há simulação física de clima, tecido molhado ou relâmpagos.
+- Open-Meteo fornece as condições atuais, `is_day`, fuso da localização e horários de nascer/pôr do sol. A fase do cenário segue o relógio nessa região; amanhecer e entardecer usam uma janela em torno do evento solar. Se os horários solares faltarem, usa o indicador dia/noite ou, na ausência de dados, uma aproximação pelo relógio. O clima de referência continua sendo São Paulo, SP, até o usuário escolher **Usar minha localização**. Não confundir a previsão extrema do dia com o clima atual.
+- A previsão é atualizada a cada dez minutos enquanto a aba está visível, além do botão de atualização e do retorno a uma aba inativa. Se a consulta falhar, a condição fica explicitamente indisponível e os efeitos de precipitação param (o horário visual continua estimado). Não há coleta contínua de geolocalização nem envio de roupas ao serviço.
+- Os dois avatares Vesti usam movimentos procedurais suaves relativos aos ossos originais: respiração, inclinação do tronco, olhar para os lados, movimento dos ombros/braços e ajuste de postura. Os pés não recebem deslocamento. A pose de teste continua disponível e o provador conserva luz neutra para avaliar as cores. Não há morphs faciais/ossos dos olhos ou dedos nos GLBs atuais: piscadas, mãos nos bolsos, caminhada e animações complexas ainda exigem evolução do rig/modelagem.
+- O botão de pausa ao lado de **Centralizar personagem** pausa movimentos e efeitos climáticos; a preferência de movimento reduzido do sistema é respeitada. Renderização e partículas não avançam em páginas/abas fora de vista. A opção de pose dos looks existentes continua compatível e não há migração de armazenamento. Prévia estática em dispositivos sem WebGL continua disponível.
+
+Fonte da API: [documentação Open-Meteo](https://open-meteo.com/en/docs). Os cenários são ilustrações geradas para o Vesti, não imagens do clima ou da localização real do usuário.
 
 ## Google Calendar e planejamento de looks (0.10.0)
 

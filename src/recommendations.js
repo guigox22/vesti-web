@@ -1,3 +1,4 @@
+import {solarTime,validTimezone} from './environment.js?v=11';
 // Pure, deterministic outfit suggestions. No wardrobe data leaves the device.
 const fold=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const validNumber=(value,min,max)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max;
@@ -9,7 +10,7 @@ export function nextDates(start=localDate(),count=7){
 }
 export function forecastURL(latitude,longitude){
  if(!validNumber(latitude,-90,90)||!validNumber(longitude,-180,180))throw Error('Localização inválida.');
- const params=new URLSearchParams({latitude:String(latitude),longitude:String(longitude),current:'temperature_2m,apparent_temperature,weather_code',daily:'temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code',timezone:'auto',forecast_days:'7',temperature_unit:'celsius'});
+ const params=new URLSearchParams({latitude:String(latitude),longitude:String(longitude),current:'temperature_2m,apparent_temperature,weather_code,is_day',daily:'temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code,sunrise,sunset',timezone:'auto',forecast_days:'7',temperature_unit:'celsius'});
  return 'https://api.open-meteo.com/v1/forecast?'+params;
 }
 export function weatherDescription(code){
@@ -32,12 +33,12 @@ export function normalizeForecast(payload){
  for(const [i,date] of daily.time.slice(0,7).entries()){
   const min=daily.temperature_2m_min?.[i],max=daily.temperature_2m_max?.[i],rain=daily.precipitation_probability_max?.[i],code=daily.weather_code?.[i];
   if(!dateValid(date)||seen.has(date)||!validNumber(min,-90,65)||!validNumber(max,-90,65)||min>max)continue;
-  seen.add(date);days.push({date,min,max,rain:validNumber(rain,0,100)?rain:null,code:codeValid(code)?code:null});
+  seen.add(date);days.push({date,min,max,rain:validNumber(rain,0,100)?rain:null,code:codeValid(code)?code:null,sunrise:solarTime(daily.sunrise?.[i],date),sunset:solarTime(daily.sunset?.[i],date)});
  }
  days.sort((a,b)=>a.date.localeCompare(b.date));
  if(!days.length)throw Error('Previsão sem temperaturas válidas.');
- const now=validNumber(current?.temperature_2m,-90,65)?{temp:current.temperature_2m,feels:validNumber(current.apparent_temperature,-90,75)?current.apparent_temperature:null,code:codeValid(current.weather_code)?current.weather_code:null}:null;
- return {days,current:now};
+ const now=validNumber(current?.temperature_2m,-90,65)?{temp:current.temperature_2m,feels:validNumber(current.apparent_temperature,-90,75)?current.apparent_temperature:null,code:codeValid(current.weather_code)?current.weather_code:null,isDay:current.is_day===0||current.is_day===1?current.is_day:null}:null;
+ return {days,current:now,timezone:validTimezone(payload.timezone)};
 }
 export function climateFor(day){
  if(!day||!validNumber(day.min,-90,65)||!validNumber(day.max,-90,65)||day.min>day.max)return {type:'unknown',rain:false,text:'Sem previsão: sugestões baseadas apenas nas peças e na ocasião.'};
