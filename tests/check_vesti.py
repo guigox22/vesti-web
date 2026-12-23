@@ -60,7 +60,7 @@ assert {'entry','entry-google','entry-guest','entry-status','entry-retry'} <= se
 assert re.search(r'<main id="app"[^>]*hidden inert',html)
 assert re.search(r'<a class="brand"[^>]*>Vesti</a>',html)
 assert '<span>V.</span>' not in html
-assert {'viewer','panel','panel-content','face-focus','style-dialog','style-form','style-name','motion','weather'} <= set(parser.ids)
+assert {'viewer','panel','panel-content','face-focus','style-dialog','style-form','style-name','motion','weather','wave','house-toggle','house-label','pet-open'} <= set(parser.ids)
 assert not any(x in parser.ids for x in ['page-armario','calendar-connect','wardrobe-form','model-file'])
 js=(ROOT/'src/social-app.js').read_text(encoding='utf8')
 assert "const models=STUDIO_MODELS" in js

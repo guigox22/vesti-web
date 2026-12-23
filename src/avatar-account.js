@@ -1,7 +1,8 @@
 // The private account workspace stores two independent Studio presets and the
 // active preset. Local guest data is never implicitly uploaded to a Google account.
 import {sanitizeCustomization} from './avatar-config.js?v=16';
-import {withAvatarSettings} from './storage.js?v=16';
+import {withAvatarSettings} from './storage.js?v=20';
+import {normalizeWorld} from './world-state.js?v=20';
 import {verifiedAppearance} from './look-snapshot.js?v=16';
 
 export const STUDIO_MODELS=Object.freeze({vesti_studio:'Masculino',vesti_studio_female:'Feminino'});
@@ -18,13 +19,13 @@ export function loadAvatarWorkspace(state){
  for(const id of Object.keys(STUDIO_MODELS)){
   bodyByPreset[id]=cleanBody(bodyByPreset[id]||(saved.preset===id?saved:neutralBody()));
  }
- return {preset,customizations,bodyByPreset};
+ return {preset,customizations,bodyByPreset,world:normalizeWorld(saved.world)};
 }
 export function serializeAvatarWorkspace(state,workspace){
- const {preset,customizations,bodyByPreset}=workspace;
+ const {preset,customizations,bodyByPreset,world}=workspace;
  if(!isStudio(preset))throw Error('Personagem inválido.');
  const body=cleanBody(bodyByPreset[preset]);
- return {...state.avatarSettings,preset,...body,customizations,bodyByPreset,outfitColors:{}};
+ return {...state.avatarSettings,preset,...body,customizations,bodyByPreset,world:normalizeWorld(world??state.avatarSettings.world),outfitColors:{}};
 }
 export function hasSavedStudio(state){
  const saved=state?.avatarSettings;

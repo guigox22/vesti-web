@@ -58,3 +58,24 @@
 #account-import-dialog p{font-size:13px;line-height:1.6;margin:12px 0}
 #account-import-dialog .dialog-actions{flex-wrap:wrap}
 .account-characters{margin:12px 0}
+
+/* Vesti world: unobtrusive controls and a smooth indoor/outdoor transition. */
+.world-header{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.world-button{white-space:nowrap;font-size:12px!important}
+.world-button span:first-child{font-size:17px;vertical-align:middle}
+.stage[data-place=indoor][data-phase][data-weather] .scene-sky{background:#d8cdb9;filter:none}
+.stage[data-place=indoor] .scene-haze{background:linear-gradient(180deg,#182a3488,transparent 20%,transparent 77%,#14252bd9)}
+.stage[data-place=indoor] #weather-fx{display:none}
+.stage.place-changing #viewer{animation:vesti-place-reveal .45s ease-out}
+@keyframes vesti-place-reveal{from{opacity:.14}to{opacity:1}}
+.viewer-tools{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 130px)}
+.viewer-tools button:disabled,.world-button:disabled{opacity:.45;cursor:default}
+#pet-open[aria-pressed=true],#house-toggle[aria-pressed=true]{background:#2a534dcf;border-color:#ddf8e8}
+@media(max-width:760px){
+ .world-header{gap:5px;flex-wrap:wrap}
+ .world-header .glass{font-size:10px!important;padding:7px 9px}
+ .world-header .weather{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .viewer-tools{max-width:calc(100% - 24px);top:64px}
+ #viewer{inset:100px 4px 155px}
+ #app:not([data-page=home]) #viewer{inset:100px 4px 50dvh}
+}

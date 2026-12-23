@@ -2,12 +2,13 @@ import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=1
 import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=16';
 import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=15';
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
-import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=16';
+import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=20';
 import {verifiedAppearance} from './look-snapshot.js?v=16';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=19';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=20';
 import {environmentFor,sceneLighting,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
-import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=18';
+import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=20';
+import {normalizeWorld,PET_COATS} from './world-state.js?v=20';
 import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=18';
 
 const $=id=>document.getElementById(id), app=$('app'),stage=$('stage'), panel=$('panel'),content=$('panel-content');
@@ -16,11 +17,11 @@ const guest=await openVestiStore(),cloud=await initializeCloud(),store=cloud.sto
 let entered=false,googleProfile=null,googleLoad=null;
 const guestChoice=()=>{try{return sessionStorage.getItem(GUEST_SESSION_KEY)==='yes'}catch{return false}};
 function rememberGuest(value){try{if(value)sessionStorage.setItem(GUEST_SESSION_KEY,'yes');else sessionStorage.removeItem(GUEST_SESSION_KEY)}catch{}}
-let {preset,customizations,bodyByPreset}=loadAvatarWorkspace(store.state);
+let {preset,customizations,bodyByPreset,world}=loadAvatarWorkspace(store.state);
 let page='home',tab='appearance',focused=false,paused=false,busy=false,leaving=false,sessionLocked=false,viewer=null,weather=null,environment=environmentFor(null);
 let writeTail=Promise.resolve(),writes=0;
 const config=()=>customizations[preset],body=()=>bodyByPreset[preset];
-const settings=()=>serializeAvatarWorkspace(store.state,{preset,customizations,bodyByPreset});
+const settings=()=>serializeAvatarWorkspace(store.state,{preset,customizations,bodyByPreset,world});
 // Serialize avatar autosaves, style edits and first-account imports into one
 // write stream. Each transaction starts from the last confirmed store state.
 function queueWrite(transform){
@@ -50,16 +51,32 @@ function apply(){viewer?.apply(config(),body());$('avatar-title').textContent='V
 function changeModel(id){if(preset===id)return;preset=id;autosave.mark();focused=false;$('face-focus').textContent='Ver rosto';viewer?.select(id);apply();renderPanel()}
 function navigate(next){
  if(!entered)return;
- if(!['home','studio','styles','friends','account'].includes(next))next='home';page=next;app.dataset.page=page;panel.hidden=page==='home';
+ if(!['home','studio','styles','friends','account','pet'].includes(next))next='home';page=next;app.dataset.page=page;panel.hidden=page==='home';
  for(const b of document.querySelectorAll('.scene-nav button')){if(b.dataset.page===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
- if(page!=='home'){const labels={studio:'Personalizar',styles:'Meus estilos',friends:'Amigos',account:'Minha conta'};$('panel-title').textContent=labels[page];renderPanel()}
+ $('pet-open').setAttribute('aria-pressed',String(page==='pet'));
+ if(page!=='home'){const labels={studio:'Personalizar',styles:'Meus estilos',friends:'Amigos',account:'Minha conta',pet:'Meu pet'};$('panel-title').textContent=labels[page];renderPanel()}
  requestAnimationFrame(()=>viewer?.resize());
 }
 for(const b of document.querySelectorAll('.scene-nav button'))b.onclick=()=>navigate(b.dataset.page);
 $('open-studio').onclick=()=>navigate('studio');$('close-panel').onclick=()=>navigate('home');document.querySelector('.brand').onclick=e=>{e.preventDefault();navigate('home')};
 $('face-focus').onclick=()=>{focused=!focused;viewer?.focus(focused);$('face-focus').textContent=focused?'Ver corpo':'Ver rosto';$('face-focus').setAttribute('aria-pressed',String(focused))};
 $('reset-view').onclick=()=>{focused=false;$('face-focus').textContent='Ver rosto';viewer?.focus(false)};
-function motionState(){stage.dataset.paused=String(paused||reduced.matches);$('motion').textContent=reduced.matches?'Movimento reduzido':paused?'Retomar':'Pausar';$('motion').disabled=reduced.matches;$('motion').setAttribute('aria-pressed',String(paused||reduced.matches))}
+function applyWorld(){
+ stage.dataset.place=world.place;
+ $('house-label').textContent=world.place==='indoor'?'Sair de casa':'Entrar em casa';
+ $('house-toggle').setAttribute('aria-pressed',String(world.place==='indoor'));
+ viewer?.world?.(world);viewer?.lighting(environment);
+}
+function changeWorld(patch){world=normalizeWorld({...world,...patch});autosave.mark();applyWorld()}
+$('house-toggle').onclick=()=>{
+ if(!entered||!viewer?.world)return;
+ if(focused){focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer.focus(false)}
+ changeWorld({place:world.place==='indoor'?'outdoor':'indoor'});
+ stage.classList.remove('place-changing');void stage.offsetWidth;stage.classList.add('place-changing');
+};
+$('pet-open').onclick=()=>{if(focused){focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.focus(false)}navigate(page==='pet'?'home':'pet')};
+$('wave').onclick=()=>{if(focused){focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.focus(false)}if(!viewer?.wave?.())toast('Aguarde o gesto atual terminar.')};
+function motionState(){stage.dataset.paused=String(paused||reduced.matches);$('motion').textContent=reduced.matches?'Movimento reduzido':paused?'Retomar':'Pausar';$('motion').disabled=reduced.matches;$('motion').setAttribute('aria-pressed',String(paused||reduced.matches));$('wave').disabled=paused||reduced.matches||!viewer?.wave;const petAction=$('pet-interact');if(petAction)petAction.disabled=paused||reduced.matches||!viewer?.interact}
 $('motion').onclick=()=>{paused=!paused;motionState()};reduced.addEventListener('change',motionState);motionState();
 function colorControl(slot,defaultColor,container){const field=node('label','','Cor');const input=node('input');input.type='color';input.value=config().colors[slot]||defaultColor||'#b9c9ca';input.setAttribute('aria-label','Cor de '+slot);input.oninput=()=>{config().colors[slot]=input.value;setDirty()};field.append(input);container.append(field)}
 function optionsSection(parent,slot,label,hair=false){
@@ -180,7 +197,7 @@ function enterApp(kind){
  if(kind==='profile'&&!googleProfile)return;
  entered=true;rememberGuest(kind==='guest');
  $('entry').hidden=true;app.inert=false;app.hidden=false;app.focus({preventScroll:true});
- apply();updateSaveUI();if(kind==='cloud'&&!store.readOnly){if(store.exists===false&&hasLocalStudio(guest.state))showAccountImport();else if(!hasSavedStudio(store.state)){autosave.mark();void autosave.flush()}}weatherUpdate();refreshWeather();setInterval(weatherUpdate,60000);setInterval(refreshWeather,15*60000);initializeViewer();
+ apply();applyWorld();updateSaveUI();if(kind==='cloud'&&!store.readOnly){if(store.exists===false&&hasLocalStudio(guest.state))showAccountImport();else if(!hasSavedStudio(store.state)){autosave.mark();void autosave.flush()}}weatherUpdate();refreshWeather();setInterval(weatherUpdate,60000);setInterval(refreshWeather,15*60000);initializeViewer();
 }
 function showAccountImport(){
  const dialog=$('account-import-dialog'),useLocal=$('import-local-character'),startNew=$('new-account-character'),status=$('account-import-status');
@@ -189,8 +206,8 @@ function showAccountImport(){
   useLocal.disabled=startNew.disabled=true;status.textContent='Importando personagens…';
   try{
    await queueWrite(s=>importLocalStudio(s,guest.state));
-   ({preset,customizations,bodyByPreset}=loadAvatarWorkspace(store.state));
-   viewer?.select(preset);apply();updateSaveUI();dialog.close();toast('Personagens e estilos importados para a conta Google.');
+   ({preset,customizations,bodyByPreset,world}=loadAvatarWorkspace(store.state));
+   viewer?.select(preset);apply();applyWorld();updateSaveUI();dialog.close();toast('Personagens e estilos importados para a conta Google.');
   }catch(error){status.textContent=error.message||'Não foi possível importar.';useLocal.disabled=startNew.disabled=false}
  };
  startNew.onclick=()=>{dialog.close();autosave.mark();void autosave.flush()};
@@ -212,7 +229,18 @@ async function returnToLogin(signOutCloud=false){
   window.google?.accounts?.id?.disableAutoSelect();lockAndReload();
  }catch{toast('Não foi possível sair. Tente novamente.')}finally{leaving=false;if(!sessionLocked)app.inert=false;updateSaveUI()}
 }
-function renderPanel(keepScroll=false){const top=keepScroll?content.scrollTop:0;content.replaceChildren();if(page==='studio')renderStudio();else if(page==='styles')renderStyles();else if(page==='friends')renderFriends();else if(page==='account')renderAccount();content.scrollTop=top}
+function renderPet(){
+ const intro=heading(content,world.petName,'Seu companheiro acompanha você dentro e fora de casa.');
+ const field=node('label','field','Nome do pet'),name=node('input');name.type='text';name.maxLength=24;name.value=world.petName;name.autocomplete='off';
+ name.onchange=()=>{changeWorld({petName:name.value});name.value=world.petName;intro.querySelector('h3').textContent=world.petName};
+ field.append(name);content.append(field);
+ const section=node('section','section');section.append(node('h3','','Pelagem'));
+ const choices=node('div','option-grid');for(const [id,label] of Object.entries(PET_COATS)){const b=button(label,()=>{changeWorld({petCoat:id});renderPanel(true)},'choice',world.petCoat===id);const swatch=node('span','swatch');swatch.style.backgroundColor={sable:'#bc8758',cream:'#e2c69a',charcoal:'#595d60'}[id];b.prepend(swatch);choices.append(b)}
+ section.append(choices);content.append(section);
+ const action=button('Fazer carinho',()=>{if(viewer?.interact?.())toast(world.petName+' ficou feliz!')},'primary account-button');action.id='pet-interact';action.disabled=paused||reduced.matches||!viewer?.interact;content.append(action);
+ content.append(node('p','note','O nome e a pelagem ficam salvos com o seu personagem.'));
+}
+function renderPanel(keepScroll=false){const top=keepScroll?content.scrollTop:0;content.replaceChildren();if(page==='studio')renderStudio();else if(page==='styles')renderStyles();else if(page==='friends')renderFriends();else if(page==='account')renderAccount();else if(page==='pet')renderPet();content.scrollTop=top}
 
 for(let i=0;i<54;i++){const dot=node('div','drop');dot.style.setProperty('--x',(i*83%103)+'%');dot.style.setProperty('--dur',(.7+(i%8)*.12)+'s');dot.style.setProperty('--delay',(-i*.17)+'s');$('weather-fx').append(dot)}
 function weatherUpdate(){environment=environmentFor(weather);stage.dataset.phase=environment.phase;stage.dataset.weather=environment.weather;$('weather').textContent=weather?.current?Math.round(weather.current.temp)+'° · São Paulo · '+weatherLabel[environment.weather]:'⌁ '+phaseLabel[environment.phase]+' · clima indisponível';viewer?.lighting(environment)}
@@ -220,27 +248,27 @@ async function refreshWeather(){try{const resp=await fetch(forecastURL(-23.55,-4
 $('weather').onclick=refreshWeather;
 
 async function initializeViewer(){
- const canvas=$('viewer');let root=null,renderer,scene,camera,controls,lighting,rootPreset,idle,face;
+ const canvas=$('viewer');let root=null,renderer,scene,camera,controls,lighting,rootPreset,idle,face,worldScene;
  try{
-  const [THREE,{OrbitControls},model,variant,{createIdleMotion}]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('./stylized-avatar.js?v=16'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=11')]);
+  const [THREE,{OrbitControls},model,variant,{createIdleMotion},{createVestiWorld}]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('./stylized-avatar.js?v=16'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=20')]);
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
   canvas.replaceChildren(renderer.domElement);scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(32,1,.1,50);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=.7;controls.maxDistance=10;controls.maxPolarAngle=Math.PI*.87;
   const hemi=new THREE.HemisphereLight(0xffffff,0x899486,1.4),key=new THREE.DirectionalLight(0xfff5db,2.3),fill=new THREE.DirectionalLight(0xcfe4ff,.75);key.position.set(3,5,4);fill.position.set(-4,2,-3);scene.add(hemi,key,fill);
-  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.40,48),new THREE.MeshBasicMaterial({color:0x15221d,transparent:true,opacity:.22,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.003;scene.add(shadow);
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.40,48),new THREE.MeshBasicMaterial({color:0x15221d,transparent:true,opacity:.22,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.003;scene.add(shadow);worldScene=createVestiWorld(THREE,scene);
   let lastWidth=0,lastHeight=0;
-  function fit(){const height=2.36*Number(body().height)/100,aspect=camera.aspect,tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),target=focused?1.95*Number(body().height)/100:height*.49,z=focused?Math.max(.92,.48/(2*tan*Math.min(aspect,1))):Math.max(height*1.10/(2*tan),1.05/(2*tan*aspect));controls.minDistance=focused?.55:1.7;controls.target.set(0,target,0);camera.position.set(0,target+(focused?0:.06),z);controls.update()}
+  function fit(){const height=2.36*Number(body().height)/100,aspect=camera.aspect,tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),target=focused?1.95*Number(body().height)/100:height*.49,z=focused?Math.max(.92,.48/(2*tan*Math.min(aspect,1))):Math.max(height*1.10/(2*tan),1.50/(2*tan*aspect));worldScene.setFocused(focused);controls.minDistance=focused?.55:1.7;controls.target.set(0,target,0);camera.position.set(0,target+(focused?0:.06),z);controls.update()}
   function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||w===lastWidth&&h===lastHeight)return;lastWidth=w;lastHeight=h;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);fit()}
-  function select(id){if(rootPreset===id&&root)return;if(root){scene.remove(root);variant.releaseVesti(root);model.releaseStylizedAvatar(root)}root=model.createStylizedAvatar(id);variant.prepareVesti(root);rootPreset=id;scene.add(root);idle=createIdleMotion(root);face=model.createStylizedFaceMotion(root);fit()}
+  function select(id){if(rootPreset===id&&root)return;if(root){scene.remove(root);variant.releaseVesti(root);model.releaseStylizedAvatar(root)}root=model.createStylizedAvatar(id);variant.prepareVesti(root);rootPreset=id;scene.add(root);idle=createIdleMotion(root,{greetings:true});face=model.createStylizedFaceMotion(root);fit()}
   let lastPose;
   function doApply(c,b){if(!root)return;variant.setVestiVariants(root,c);variant.setVestiColors(root,c.colors);model.applyStylizedAppearance(root,c);root.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);if(lastPose!==b.animation){lastPose=b.animation;idle?.reset();variant.setVestiPose(root,b.animation==='vesti_pose')}}
-  lighting=env=>{const l=sceneLighting(env);hemi.color.set(l.sky);hemi.groundColor.set(l.ground);hemi.intensity=l.hemisphere;key.color.set(l.keyColor);key.intensity=l.key;fill.color.set(l.fillColor);fill.intensity=l.fill};
-  viewer={select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:fit,lighting,pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
-  select(preset);apply();lighting(environment);resize();new ResizeObserver(resize).observe(canvas);
-  let last=performance.now();renderer.setAnimationLoop(time=>{const dt=Math.min(.05,Math.max(0,(time-last)/1000));last=time;if(document.hidden||!canvas.clientWidth)return;controls.update();if(!paused&&!reduced.matches){if(body().animation==='idle')idle?.update(dt);face?.update(dt)}renderer.render(scene,camera)});
+  lighting=env=>{const l=world.place==='indoor'?{sky:0xfff7e9,ground:0xb2a795,hemisphere:1.65,keyColor:0xffecd4,key:2.15,fillColor:0xe0edff,fill:.85}:sceneLighting(env);hemi.color.set(l.sky);hemi.groundColor.set(l.ground);hemi.intensity=l.hemisphere;key.color.set(l.keyColor);key.intensity=l.key;fill.color.set(l.fillColor);fill.intensity=l.fill};
+  viewer={select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:fit,lighting,world:value=>{worldScene.apply(value);shadow.position.y=value.place==='indoor'?.029:.003},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
+  select(preset);apply();applyWorld();motionState();resize();new ResizeObserver(resize).observe(canvas);
+  let last=performance.now();renderer.setAnimationLoop(time=>{const dt=Math.min(.05,Math.max(0,(time-last)/1000));last=time;if(document.hidden||!canvas.clientWidth)return;controls.update();if(!paused&&!reduced.matches){const natural=body().animation==='idle',greeting=idle?.greeting;if(natural||greeting){idle?.update(dt,{automatic:natural});if(!natural&&greeting&&!idle.greeting){idle.reset();variant.setVestiPose(root,true)}}face?.update(dt);worldScene.update(dt)}worldScene.setCamera(camera);renderer.render(scene,camera)});
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('O 3D foi interrompido. Recarregue o Vesti para recuperar a prévia.');renderer.setAnimationLoop(null)});
  }catch(error){
   console.warn('Vesti Studio 3D indisponível:',error);renderer?.dispose();const img=node('img');img.alt='Prévia estática do personagem padrão';canvas.replaceChildren(img);
-  const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},lighting(){}};select(preset);$('viewer-hint').textContent='Prévia estática · alterações salvas, mas o 3D está indisponível';for(const id of ['face-focus','reset-view','motion'])$(id).disabled=true
+  const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},lighting(){}};select(preset);motionState();$('viewer-hint').textContent='Prévia estática · alterações salvas, mas o 3D está indisponível';for(const id of ['face-focus','reset-view','motion','wave','house-toggle'])$(id).disabled=true
  }
 }
 function lockAndReload(){if(sessionLocked)return;sessionLocked=true;autosave.close();rememberGuest(false);store.close();if(store!==guest)guest.close();document.body.style.visibility='hidden';location.replace(new URL('./',location.href).href)}

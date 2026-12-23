@@ -1,3 +1,15 @@
+# Vesti Web — versão 0.20.0
+
+## Mundo Vesti: animações, casa e companheiro
+
+- Os dois personagens Studio continuam intactos, com saudação animada automática no modo natural e botão **Acenar**. A saudação usa ombro, cotovelo, pulso e cabeça; as peças seguem as articulações. Respiração, pequenos movimentos corporais e animações faciais permanecem ativos. Pausar e a preferência de movimento reduzido também controlam o pet.
+- A paisagem ao ar livre possui a primeira fachada da casa. **Entrar em casa / Sair de casa** alterna entre ela e uma sala 3D com piso, sofá, janela, iluminação e decoração, sem descarregar o personagem. O clima externo continua sendo atualizado; efeitos de chuva não aparecem dentro.
+- **Pet** abre a personalização do cãozinho 3D original (nome e três pelagens); **Fazer carinho** ativa uma reação lúdica. O companheiro aparece nos dois locais.
+- Local atual, nome e pelagem são armazenados em `avatarSettings.world` junto aos dados privados do personagem (mesmo autosave Google/Supabase; visitante usa armazenamento local). Contas anteriores recebem padrões sem migração de banco. Nenhuma alteração nas credenciais, na política RLS ou no esquema SQL.
+- Próximas etapas: mobília personalizável, outras espécies, visitas, minijogos e conquistas. Esta versão não tem locomoção livre, interações sociais nem sistema de pontuação.
+
+---
+
 # Vesti Web — versão 0.19.0
 
 ## Ativação do armazenamento em nuvem

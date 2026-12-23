@@ -1,0 +1,6 @@
+// A small, private, account-scoped world. Defaults keep old accounts compatible.
+export const PET_COATS=Object.freeze({sable:'Caramelo',cream:'Creme',charcoal:'Cinza'});
+export function normalizeWorld(value){
+ const name=typeof value?.petName==='string'?value.petName.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,24):'';
+ return {place:value?.place==='indoor'?'indoor':'outdoor',petName:name||'Meu pet',petCoat:Object.hasOwn(PET_COATS,value?.petCoat)?value.petCoat:'sable'};
+}

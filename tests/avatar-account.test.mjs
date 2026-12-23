@@ -81,6 +81,7 @@ test('confirmed account avatar is recovered on other device and isolated from ot
   async commit(expected,document){const current=accounts.get(uid)?.revision??-1;if(current!==expected)throw new StorageConflict();const revision=current===-1?1:current+1;accounts.set(uid,{revision,document:structuredClone(document)});return revision}
  });
  const desktop=await openCloudStore(gateway('verified-user-a')),workspace=customized();
+ workspace.world={place:'indoor',petName:'Pingo',petCoat:'charcoal'};
  const auto=createAvatarAutosave({read:()=>serializeAvatarWorkspace(desktop.state,workspace),write:value=>desktop.save(withAvatarSettings(desktop.state,value)),delay:10000});
  auto.mark();assert.equal(await auto.settle(),true);desktop.close();
  const phone=await openCloudStore(gateway('verified-user-a')),other=await openCloudStore(gateway('verified-user-b'));
