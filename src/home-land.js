@@ -119,7 +119,7 @@ export function jetSkiPosition(land){const {rx,rz}=pondSize(land);return {x:HOME
 
 // Dimensions correspond to the high-tier building footprints. All coordinates are metres in the scene.
 export function houseSize(stage){return stage<4?{w:3.64,d:2.92+(stage>=1?.45:0)}:stage<7?{w:4.3+(stage-4)*.20,d:3.30}:stage<9?{w:4.8,d:3.65}:{w:stage===10?5.35:5.10,d:stage===10?4.05:3.85}}
-export function houseHeight(stage){return stage<4?3.16:stage<7?4.15+(stage-4)*.16:stage<9?(stage===8?4.25:3.80):stage===9?5.55:6.20}
+export function houseHeight(stage){return stage<4?3.16:stage<7?4.15+(stage-4)*.16:stage<9?(stage===8?4.58:3.80):stage===9?5.55:6.20}
 export function estateRoofHeight(x,z,land){
  const hs=houseSize(land.house),g=garageSize(garageStage(land));
  if(Math.abs(x-3.25)<hs.w/2+.09&&Math.abs(z+3.65)<hs.d/2+.10)return houseHeight(land.house);

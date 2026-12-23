@@ -1,4 +1,4 @@
-# Vesti Web — versão 0.31.1
+# Vesti Web — versão 0.31.2
 
 ## Meu terreno: evolução com moedas Vesti
 
@@ -441,3 +441,6 @@ Testes: `npm test`, `python tests/check_vesti.py`; testes SQL PGlite com três i
 
 ### 0.31.1 — Refinamento visual
 - Garagem de vidro desde a Villa 70; cobertura Horizon detalhada e pelagens de raças refinadas sem obstruir os olhos.
+
+### 0.31.2 — Ajuste de terraços
+- Villa 80 ganha pergolado; ornamentos da cobertura Horizon ajustados abaixo do vidro.
