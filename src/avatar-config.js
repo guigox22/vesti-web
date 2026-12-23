@@ -1,5 +1,5 @@
-import {studioCatalog,studioSlots,studioAccessoryIds,studioColorKeys,sanitizeAccessories} from './studio-catalog.js?v=16';
-import {isStudioPreset,studioHairLabels,compactStudio} from './studio-config.js?v=15';
+import {studioCatalog,studioSlots,studioAccessoryIds,studioColorKeys,sanitizeAccessories} from './studio-catalog.js?v=28';
+import {isStudioPreset,studioHairLabels,compactStudio} from './studio-config.js?v=28';
 import {compactFace} from './face-customization.js?v=15';
 // Pure avatar catalog and configuration helpers (no WebGL dependency).
 export const basePalette=Object.freeze({top:'#ccc6bb',bottom:'#697d8c',footwear:'#946035'});

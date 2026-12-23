@@ -1,8 +1,8 @@
-import {isStudioPreset,canonicalStudio,compactStudio} from './studio-config.js?v=15';
+import {isStudioPreset,canonicalStudio,compactStudio} from './studio-config.js?v=28';
 import {canonicalFace,compactFace} from './face-customization.js?v=15';
 // Versioned look appearance. Compatible only with the bundled Vesti geometry revision.
-import {paletteForPreset,slotsForPreset,accessoriesForPreset,colorKeysForPreset,isHex,itemColor} from './avatar-config.js?v=16';
-import {resolveWardrobeOutfit} from './wardrobe-3d.js?v=15';
+import {paletteForPreset,slotsForPreset,accessoriesForPreset,colorKeysForPreset,isHex,itemColor} from './avatar-config.js?v=28';
+import {resolveWardrobeOutfit} from './wardrobe-3d.js?v=28';
 
 export const LOOK_VERSION=2, LEGACY_LOOK_VERSION=1, MODEL_REVISION='vesti-avatar-01-v05', STUDIO_MODEL_REVISION='vesti-studio-v01';
 export const STUDIO_FEMALE_REVISION='vesti-studio-female-v01';

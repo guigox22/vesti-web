@@ -1,3 +1,16 @@
+# Vesti Web — versão 0.28.0
+
+## Estúdio ampliado e coleção Premium
+
+- Novos modelos: 10 penteados, 7 barbas/bigodes com cor independente, 8 partes de cima, 6 partes de baixo, 6 calçados e 10 acessórios gratuitos. Ambos os personagens Studio continuam disponíveis. As peças antigas permanecem gratuitas e com os mesmos identificadores.
+- Jogos → Premium: quatro coleções originais com 12 peças exclusivas, materiais metálicos e emissivos animados. A experimentação em 3D não modifica os dados salvos, não concede propriedade e termina ao sair da prévia. Os efeitos respeitam a preferência de movimento reduzido.
+- Valores iniciais em BRL: Neon Pulse R$ 14,90; Solar Regal R$ 19,90; Prism Dream R$ 17,90; Star Rider R$ 22,90. Preços provisórios.
+- **Checkout desativado**: integrar Mercado Pago (Pix/cartão) em uma etapa posterior, com credenciais exclusivamente no servidor, homologação, webhooks autenticados e validação de valor/moeda/status/identificador do pedido. Nenhuma compra real é simulada ou criada pelo navegador.
+- A migração `202612230003_vesti_premium.sql` prepara catálogo e pedidos privados vinculados à identidade Supabase/Google, RPC de inventário isolado por conta e filtro de peças não adquiridas no parque. A origem de uma concessão deve ser uma confirmação verificada pelo servidor, nunca o retorno do navegador. Aplicar a migração no Supabase antes de habilitar vendas.
+- Testes adicionais cobrem o catálogo, as malhas 3D, o rig e as permissões de compra. A avaliação visual e de performance em celulares reais ainda é necessária.
+
+---
+
 # Vesti Web — versão 0.24.0
 
 ## Ambiente 3D em tela cheia e clima integrado

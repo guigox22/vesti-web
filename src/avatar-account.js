@@ -1,9 +1,9 @@
 // The private account workspace stores two independent Studio presets and the
 // active preset. Local guest data is never implicitly uploaded to a Google account.
-import {sanitizeCustomization} from './avatar-config.js?v=16';
-import {withAvatarSettings} from './storage.js?v=26';
-import {normalizeWorld} from './world-state.js?v=26';
-import {verifiedAppearance} from './look-snapshot.js?v=16';
+import {sanitizeCustomization} from './avatar-config.js?v=28';
+import {withAvatarSettings} from './storage.js?v=28';
+import {normalizeWorld} from './world-state.js?v=28';
+import {verifiedAppearance} from './look-snapshot.js?v=28';
 
 export const STUDIO_MODELS=Object.freeze({vesti_studio:'Masculino',vesti_studio_female:'Feminino'});
 export const neutralBody=()=>({shape:'0',height:'100',animation:'idle'});

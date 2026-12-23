@@ -7,7 +7,7 @@ import {emptyState,withAvatarSettings,withCompleteLook,withWardrobeItem,openVest
 import {verifiedAppearance} from '../src/look-snapshot.js';
 
 test('the Studio collection exposes new unique models and a valid color for each',()=>{
- const counts={hair:16,top:17,bottom:11,footwear:11,socks:5,accessory:24};
+ const counts={hair:26,top:29,bottom:21,footwear:20,socks:5,accessory:35};
  for(const [slot,count] of Object.entries(counts)){
   const entries=Object.entries(studioCatalog[slot]);assert.equal(entries.length,count);
   for(const [id,item] of entries){assert.ok(id&&item.label);assert.match(item.color,/^#[abcdef0-9]{6}$/i)}

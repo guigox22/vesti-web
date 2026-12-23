@@ -1,4 +1,4 @@
-import {sanitizeCustomization} from './avatar-config.js?v=16';
+import {sanitizeCustomization} from './avatar-config.js?v=28';
 import {SHOP} from './progression.js?v=26';
 import {canStand} from './explore-motion.js?v=23';
 export const CODE=/^[0-9A-F]{16}$/;

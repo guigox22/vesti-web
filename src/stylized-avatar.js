@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import {addStudioTops} from './studio-tops.js?v=16';
 import {addStudioLower} from './studio-lower.js?v=22';
 import {addStudioAccessories} from './studio-accessories.js?v=16';
-import {studioPalette} from './avatar-config.js?v=16';
+import {addStudioExpansion} from './studio-expansion.js?v=28';
+import {studioPalette} from './avatar-config.js?v=28';
 import {sanitizeFace} from './face-customization.js?v=15';
-import {sanitizeStudio,studioSkinColors,studioLipColors,studioBrowColors,studioEyeColors} from './studio-config.js?v=15';
+import {sanitizeStudio,studioSkinColors,studioLipColors,studioBrowColors,studioEyeColors} from './studio-config.js?v=28';
 const M=(color,name='',roughness=.75)=>new THREE.MeshStandardMaterial({color,roughness,metalness:0,name});
 const tag=(category,choice)=>({vesti_category:category,vesti_variant_slot:category,vesti_variant:choice});
 const tint=(slot,color,name='')=>M(color,'TINT_'+slot.toUpperCase()+' | '+name);
@@ -58,7 +59,7 @@ function hairCap(parent,ma,style,meta){
   const a=2*Math.PI*i/n,c=Math.cos(a),s=Math.sin(a);
   const edge=1.55+.67*(1-Math.max(0,c))-.13*Math.sin(2*a)*Math.max(0,c);
   const phi=.035+(edge-.035)*j/rows;
-  const puff=style==='buzz'?.94:1.0;
+  const puff=['buzz','fade','undercut','mohawk'].includes(style)?.94:1.0;
   v.push(rx*puff*Math.sin(phi)*s,crownY+.146*Math.cos(phi),-.025+rz*puff*Math.sin(phi)*c);
  }
  for(let j=0;j<rows;j++)for(let i=0;i<n;i++){const a=j*n+i,b=j*n+(i+1)%n;idx.push(a,a+n,b,b,a+n,b+n)}
@@ -122,6 +123,23 @@ export function createStylizedAvatar(preset='vesti_studio'){
  const patchVertices=[0,1.755,.113,0,1.735,.099,.019,1.743,.102,.027,1.761,.110,.021,1.777,.112,-.021,1.777,.112,-.027,1.761,.110,-.019,1.743,.102];
  const patch=new THREE.BufferGeometry();patch.setAttribute('position',new THREE.Float32BufferAttribute(patchVertices,3));patch.setIndex([0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7,0,7,1]);patch.computeVertexNormals();mesh(goatee,patch,beardMat,0,0,0);
  for(const side of [-1,1]){tube(shortBeard,[[side*.144,1.839,.052],[side*.132,1.794,.069],[side*.098,1.756,.074],[side*.046,1.735,.081],[0,1.730,.080]],.014,beardMat);tube(shortBeard,[[side*.002,1.828,.135],[side*.024,1.826,.136],[side*.044,1.815,.115]],.0062,beardMat)}
+ const extraBeards=Object.fromEntries(['stubble','full','pointed','boxed','mutton','handlebar','vandyke'].map(id=>[id,feature(cosmetic,id,0,1.796,.124)]));
+ for(const [id,g] of Object.entries(extraBeards)){
+  if(id==='stubble'){
+   for(let j=0;j<5;j++)for(let i=0;i<13;i++){const x=(i-6)*.018,y=1.736+j*.022+(Math.abs(x)*.25);if(y>1.78&&Math.abs(x)<.05)continue;const z=.004+.115*Math.sqrt(Math.max(.04,1-(x/.155)**2))-.022*(1-j/5);ell(g,x,y,z,.0033,.0035,.003,beardMat)}
+  }else if(id==='handlebar'||id==='vandyke'){
+   for(const side of [-1,1])tube(g,[[side*.004,1.828,.138],[side*.029,1.825,.139],[side*.053,1.823,.116],[side*.067,1.837,.105]],.0065,beardMat);
+   if(id==='vandyke')ell(g,0,1.748,.108,.034,.036,.022,beardMat);
+  }else{
+   const wide=id==='full'||id==='boxed',tip=id==='pointed'?1.674:id==='full'?1.685:1.72;
+   for(const side of [-1,1]){
+    const jaw=[[side*.153,1.861,.043],[side*.143,1.810,.065],[side*.111,1.765,.083],[side*.06,tip+.025,.093]];
+    tube(g,id==='mutton'?jaw.slice(0,3):[...jaw,[0,tip+.018,.095]],wide?.027:.020,beardMat);
+    if(id!=='mutton')tube(g,[[side*.004,1.827,.138],[side*.028,1.825,.139],[side*.051,1.812,.112]],.007,beardMat);
+   }
+   if(id!=='mutton')ell(g,0,tip+.028,.092,id==='pointed'?.034:.069,id==='pointed'?.060:.038,.032,beardMat);
+  }
+ }
  const freckles=[[],[]],piercings={stud:[],hoop:[]};
  for(const side of [-1,1]){
   for(let i=0;i<8;i++){const xx=.038+i*.013,yy=1.876+.008*Math.sin(i*2.4);const front=.130*Math.sqrt(Math.max(0,1-(xx/(female?.164:.169))**2))-.004;
@@ -136,6 +154,20 @@ export function createStylizedAvatar(preset='vesti_studio'){
   if(style==='bald')continue;
   hairCap(h,ma,style,meta);
   const lock=(a,b,c,w,d)=>sweptLock(h,a,b,c,w,d,ma,meta);
+  if(['fade','undercut','slickback','mohawk'].includes(style)){
+   const count=style==='mohawk'?5:7;
+   for(let i=0;i<count;i++){
+    const t=i/(count-1),x=style==='mohawk'?Math.sin(i)*.012:(t-.5)*.27,z=.112-t*.21;
+    if(style==='mohawk')lock([x,2.08,z],[x,2.295-.055*t,z-.026],[x,2.17,z-.06],.038,.034);
+    else if(style==='fade')ell(h,x,2.15+.034*Math.sin(t*Math.PI),-.017,.037,.041,.112,ma,meta);
+    else lock([x,2.055,.119],[x+.025,2.205+(style==='undercut'?.028:0),.015],[x,2.09,-.15],.036,.032)
+   }
+  }
+  if(style==='coils')for(let j=0;j<5;j++)for(let k=0;k<15;k++){const a=k*Math.PI*2/15+j*.32,phi=.24+j*.29,o=mesh(h,curlSphere,ma,.187*Math.sin(phi)*Math.sin(a),2.06+.149*Math.cos(phi),-.025+.145*Math.sin(phi)*Math.cos(a),meta);o.scale.setScalar(.026+.004*Math.sin(k*3+j))}
+  if(style==='locs')for(let k=0;k<13;k++){const a=.75+k*4.8/12,x=.174*Math.sin(a),z=-.025-.15*Math.cos(a),y=1.60+.12*Math.abs(Math.sin(a));tube(h,[[x*.68,2.15,z*.7],[x,2.00,z],[x*1.12,1.80,z-.025],[x*.86,y,z-.015]],.024,ma,meta)}
+  if(style==='spacebuns')for(const side of [-1,1]){ell(h,side*.143,2.205,-.078,.091,.088,.091,ma,meta);for(let j=0;j<5;j++)ell(h,side*.143+.044*Math.sin(j*1.26),2.205+.045*Math.cos(j*1.26),-.124,.039,.039,.04,ma,meta)}
+  if(style==='highpony'){ell(h,0,2.175,-.147,.067,.063,.065,ma,meta);lock([0,2.19,-.16],[.04,2.10,-.255],[.045,1.61,-.21],.087,.069)}
+  if(style==='curtain'||style==='shoulderwaves')for(const side of [-1,1])for(let j=0;j<5;j++){const x=side*(.015+j*.031),z=.08-j*.032;lock([x,2.18,z],[side*(.12+j*.012),2.09,z+.035],[side*(.149+j*.007),style==='curtain'?1.96-j*.014:1.52+j*.027,z-.015],.039,.041)}
   if(['original','short','quiff','wavy','long','pony'].includes(style)){
    const lift=style==='quiff'?.060:style==='wavy'?.036:.011;
    for(let i=0;i<4;i++){const a=-.141+i*.055;lock([a,2.078+i*.015,.098],[a+.045,2.194+lift-i*.005,.005],[a+.12,2.129,-.108],.049,.031)}
@@ -257,12 +289,12 @@ export function createStylizedAvatar(preset='vesti_studio'){
  const bag=variant(chest,'accessory','backpack');ell(bag,0,1.365,-.183,.171,.232,.112,dark);ell(bag,0,1.29,-.265,.126,.107,.048,black);
  for(const s of [-1,1])tube(bag,[[s*.145,1.545,-.123],[s*.173,1.517,.061],[s*.167,1.39,.121],[s*.145,1.24,.114]],.016,dark);
  const ctx={THREE,root,chest,pelvis,head,female,arms,helpers:{M,tint,variant,mesh,ell,loft,seg,tube,box,feature,walkPart},palette:{skin,sole,rubber,trim,dark,stitch,metal,black}};
- addStudioTops(ctx);addStudioLower(ctx);addStudioAccessories(ctx);
+ addStudioTops(ctx);addStudioLower(ctx);addStudioAccessories(ctx);addStudioExpansion(ctx);
  // The previously available models also support independent accessory colors.
  for(const id of ['glasses','cap','necklace','watch','backpack'])root.traverse(o=>{if(o.userData.vesti_variant_slot==='accessory'&&o.userData.vesti_variant===id){const primary=o.children[0]?.material;if(primary)o.traverse(m=>{if(m.isMesh&&m.material===primary){m.material=tint('acc_'+id,'#'+primary.color.getHexString(),id);m.userData.vesti_category='acc_'+id}})}});
  const rest=new Map([...eyePivots,...brows,...ears,nose,mouth,cosmetic].map(o=>[o,{position:o.position.clone(),scale:o.scale.clone()}]));
  root.userData.stylizedEyes=eyes;
- root.userData.studioFace={female,headMesh,headBase:headMesh.geometry.attributes.position.array.slice(),rest,eyePivots,brows,ears,nose,mouth,cosmetic,mustache,goatee,shortBeard,freckles,freckleRest:freckles.flat().map(o=>({o,p:o.position.clone()})),browBase:brows.map(b=>b.children[0].geometry.attributes.position.array.slice()),piercings,skin,skinLight,skinShadow,innerEar,iris,browMat,lipMat,lipLight,beardMat,freckleMat};
+ root.userData.studioFace={female,headMesh,headBase:headMesh.geometry.attributes.position.array.slice(),rest,eyePivots,brows,ears,nose,mouth,cosmetic,mustache,goatee,shortBeard,extraBeards,freckles,freckleRest:freckles.flat().map(o=>({o,p:o.position.clone()})),browBase:brows.map(b=>b.children[0].geometry.attributes.position.array.slice()),piercings,skin,skinLight,skinShadow,innerEar,iris,browMat,lipMat,lipLight,beardMat,freckleMat};
  applyStylizedAppearance(root,{});
  return root
 }
@@ -318,9 +350,9 @@ export function applyStylizedAppearance(root,config={}){
  f.skin.color.set(tone);
  if(options.skin==='original'){f.skinLight.color.set('#d69c77');f.skinShadow.color.set('#985e46');f.innerEar.color.set('#ae7056');f.freckleMat.color.set('#8f5e44')}
  else{f.skinLight.color.set(tone).lerp(new THREE.Color('#f2c6a5'),.10);f.skinShadow.color.set(tone).multiplyScalar(.68);f.innerEar.color.set(tone).lerp(new THREE.Color('#b76a62'),.22);f.freckleMat.color.set(tone).multiplyScalar(.56)}
- f.iris.color.set(studioEyeColors[a.eyeColor]);f.browMat.color.set(options.brow==='hair'?hair:studioBrowColors[options.brow]);f.beardMat.color.set(hair);
+ f.iris.color.set(studioEyeColors[a.eyeColor]);f.browMat.color.set(options.brow==='hair'?hair:studioBrowColors[options.brow]);f.beardMat.color.set(options.beardTone==='hair'?hair:studioBrowColors[options.beardTone]);
  f.lipMat.color.set(studioLipColors[options.lips]);f.lipLight.color.set(options.lips==='original'?'#b47660':studioLipColors[options.lips]).lerp(new THREE.Color('#e0b49c'),options.lips==='original'?0:.25);
- f.mustache.visible=options.beard==='mustache'||options.beard==='goatee';f.goatee.visible=options.beard==='goatee';f.shortBeard.visible=options.beard==='short';
+ f.mustache.visible=options.beard==='mustache'||options.beard==='goatee';f.goatee.visible=options.beard==='goatee';f.shortBeard.visible=options.beard==='short';for(const [id,g] of Object.entries(f.extraBeards))g.visible=options.beard===id;
  for(const {o,p} of f.freckleRest){const world=[p.x,p.y+1.78,p.z],d=deform(...world);o.position.set(d[0],d[1]-1.78,d[2])}
  for(const o of f.freckles[0])o.visible=options.freckles!=='none';for(const o of f.freckles[1])o.visible=options.freckles==='full';
  for(const [k,items] of Object.entries(f.piercings))for(const item of items)item.visible=options.earrings===k;

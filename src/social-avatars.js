@@ -1,7 +1,8 @@
+import {animatePremium} from './studio-expansion.js?v=28';
 import {walkAngles} from './explore-motion.js?v=23';
 import {createAvatarRewards} from './avatar-rewards.js?v=26';
 import {createStudioWalkRig} from './studio-walk-rig.js?v=22';
-import {publicAppearance} from './social-online.js?v=27';
+import {publicAppearance} from './social-online.js?v=28';
 function nameTag(THREE,name){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112;const ctx=canvas.getContext('2d');
  ctx.fillStyle='#152c34e8';ctx.beginPath();ctx.roundRect(4,4,504,104,38);ctx.fill();
@@ -41,9 +42,9 @@ export function createSocialAvatars(THREE,scene,model,variant,{tag=name=>nameTag
    r.position.x+=dx*f;r.position.z+=dz*f;
    r.rotation.y+=Math.atan2(Math.sin(p.yaw-r.rotation.y),Math.cos(p.yaw-r.rotation.y))*k;
    a.phase+=dist*f*2*Math.PI/1.35;a.blend+=(Math.min(1,dist*3+(p.moving?.35:0))-a.blend)*k;
-   a.wave=Math.max(0,a.wave-dt);const pose=walkAngles(a.phase,a.blend,reduced,['skirt','midiskirt'].includes(p.appearance.manual.bottom));
+   a.wave=Math.max(0,a.wave-dt);const pose=walkAngles(a.phase,a.blend,reduced,['skirt','midiskirt','miniskirt','lux_prism_skirt'].includes(p.appearance.manual.bottom));
    if(a.wave>0&&!reduced)pose.armR=-2.1+.32*Math.sin(a.wave*18);
-   r.position.y=pose.bob;a.rig.apply(pose);a.fx.update(dt,reduced);
+   r.position.y=pose.bob;a.rig.apply(pose);a.fx.update(dt,reduced);animatePremium(r,dt,reduced);
   }
  }
  return {sync,update,clear(){for(const code of actors.keys())remove(code)},get size(){return actors.size}};
