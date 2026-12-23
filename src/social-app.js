@@ -4,7 +4,7 @@ import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
 import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=16';
 import {verifiedAppearance} from './look-snapshot.js?v=16';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=18';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=19';
 import {environmentFor,sceneLighting,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
 import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=18';

@@ -1,3 +1,15 @@
+# Vesti Web — versão 0.19.0
+
+## Ativação do armazenamento em nuvem
+
+- Projeto Supabase Vesti provisionado no plano gratuito; migração SQL privada aplicada com sucesso. Auditoria no banco confirmou RLS ativo nas duas tabelas, nenhum acesso anônimo e nenhuma inserção direta por usuários autenticados.
+- Site URL e Redirect URL configurados exatamente para `https://guigox22.github.io/vesti-web/`. O provedor Google foi habilitado no painel Supabase após configuração do cliente OAuth.
+- A configuração pública de conexão foi preenchida em `src/cloud-config.js` com URL e publishable key. O Google Client Secret e chaves privilegiadas ficam fora do código.
+- O login real e a recuperação de personagens em múltiplos dispositivos devem ser validados com contas Google reais após a publicação. Os testes de isolamento local e de banco simulado não substituem esse teste.
+- Se houver uma falha no OAuth em produção, deixe a configuração pública vazia novamente e republique para restaurar o modo local. Não desative RLS nem publique segredos para resolver problemas de conexão.
+
+---
+
 # Vesti Web — versão 0.18.0
 
 ## Personagens vinculados à conta Google

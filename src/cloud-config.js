@@ -1,8 +1,6 @@
-// Supabase project configuration. Only public values belong in this file.
-// Supabase URL: https://<project-ref>.supabase.co
-// Publishable key: sb_publishable_... (never sb_secret_..., service_role or a
-// Google client secret). Leave both empty until the backend is provisioned.
+// Vesti project public connection values. Google provider is configured; public client only.
+// No Google client secret, Supabase secret key, service role, or DB password here.
 export const cloudConfig=Object.freeze({
- url:'',
- publishableKey:''
+ url:'https://sgghrdpzrwkmqtwqgvbl.supabase.co',
+ publishableKey:'sb_publishable_C0bATpFMislM4tAl4h_smg_NRAOIm3B'
 });
