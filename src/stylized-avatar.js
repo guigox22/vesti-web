@@ -2,7 +2,10 @@
 // All geometry and materials are assembled locally; the wardrobe uses the same
 // tagged variants as the original Vesti characters.
 import * as THREE from 'three';
-import {studioPalette} from './avatar-config.js?v=15';
+import {addStudioTops} from './studio-tops.js?v=16';
+import {addStudioLower} from './studio-lower.js?v=16';
+import {addStudioAccessories} from './studio-accessories.js?v=16';
+import {studioPalette} from './avatar-config.js?v=16';
 import {sanitizeFace} from './face-customization.js?v=15';
 import {sanitizeStudio,studioSkinColors,studioLipColors,studioBrowColors,studioEyeColors} from './studio-config.js?v=15';
 const M=(color,name='',roughness=.75)=>new THREE.MeshStandardMaterial({color,roughness,metalness:0,name});
@@ -194,9 +197,11 @@ export function createStylizedAvatar(preset='vesti_studio'){
   }
  }
  // Arms: upper arm, forearm and hand bones, attached variants move naturally.
+ const arms=[];
  for(const s of [-1,1]){
   const ax=female?.90:1,shoulder=[s*.224*ax,1.515,0],elbow=[s*.302*ax,1.237,.008],wrist=[s*.335*ax,1.015,.035];
   const upper=joint(chest,'upper_arm'+(s<0?'L':'R'),...shoulder),fore=joint(upper,'forearm'+(s<0?'L':'R'),...elbow),hand=joint(fore,'hand'+(s<0?'L':'R'),...wrist);
+  arms.push({side:s,ax,upper,fore,hand,shoulder,elbow,wrist});
   seg(upper,shoulder,elbow,[[0,.064,.062],[.16,.080,.071],[.42,.075,.065],[.73,.060,.054],[1,.052,.050]],skin);
   ell(upper,...elbow,.051,.056,.048,skin);
   seg(fore,elbow,wrist,[[0,.052,.049],[.23,.062,.055],[.52,.051,.047],[.86,.036,.038],[1,.033,.034]],skin);
@@ -248,6 +253,10 @@ export function createStylizedAvatar(preset='vesti_studio'){
  const necklace=variant(chest,'accessory','necklace');tube(necklace,[[-.083,1.641,.057],[-.074,1.58,.093],[0,1.505,.137],[.074,1.58,.093],[.083,1.641,.057]],.0035,metal);ell(necklace,0,1.493,.14,.011,.018,.005,metal);
  const bag=variant(chest,'accessory','backpack');ell(bag,0,1.365,-.183,.171,.232,.112,dark);ell(bag,0,1.29,-.265,.126,.107,.048,black);
  for(const s of [-1,1])tube(bag,[[s*.145,1.545,-.123],[s*.173,1.517,.061],[s*.167,1.39,.121],[s*.145,1.24,.114]],.016,dark);
+ const ctx={THREE,root,chest,pelvis,head,female,arms,helpers:{M,tint,variant,mesh,ell,loft,seg,tube,box,feature},palette:{skin,sole,rubber,trim,dark,stitch,metal,black}};
+ addStudioTops(ctx);addStudioLower(ctx);addStudioAccessories(ctx);
+ // The previously available models also support independent accessory colors.
+ for(const id of ['glasses','cap','necklace','watch','backpack'])root.traverse(o=>{if(o.userData.vesti_variant_slot==='accessory'&&o.userData.vesti_variant===id){const primary=o.children[0]?.material;if(primary)o.traverse(m=>{if(m.isMesh&&m.material===primary){m.material=tint('acc_'+id,'#'+primary.color.getHexString(),id);m.userData.vesti_category='acc_'+id}})}});
  const rest=new Map([...eyePivots,...brows,...ears,nose,mouth,cosmetic].map(o=>[o,{position:o.position.clone(),scale:o.scale.clone()}]));
  root.userData.stylizedEyes=eyes;
  root.userData.studioFace={female,headMesh,headBase:headMesh.geometry.attributes.position.array.slice(),rest,eyePivots,brows,ears,nose,mouth,cosmetic,mustache,goatee,shortBeard,freckles,freckleRest:freckles.flat().map(o=>({o,p:o.position.clone()})),browBase:brows.map(b=>b.children[0].geometry.attributes.position.array.slice()),piercings,skin,skinLight,skinShadow,innerEar,iris,browMat,lipMat,lipLight,beardMat,freckleMat};

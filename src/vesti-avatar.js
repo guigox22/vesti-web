@@ -1,16 +1,17 @@
 import * as THREE from 'three';
+import {hideHairFor,studioColorKeys} from './studio-catalog.js?v=16';
 
 // Both bundled avatars share a tagged, skinned modular wardrobe.
 // The neutral UV-aligned albedos preserve fabric details when changing colours.
-import {basePalette,variantSlots,isHex} from './avatar-config.js?v=15';
-export {basePalette,variantPalette,paletteForPreset,accessoryOptions,variantSlots,defaultCustomization,sanitizeCustomization,isHex,colorFromName,itemColor} from './avatar-config.js?v=15';
+import {basePalette,variantSlots,isHex} from './avatar-config.js?v=16';
+export {basePalette,variantPalette,paletteForPreset,accessoryOptions,variantSlots,defaultCustomization,sanitizeCustomization,isHex,colorFromName,itemColor} from './avatar-config.js?v=16';
 export function setVestiVariants(root,config){
  for(const {object,slot,choice} of root?.userData.vesti?.variants||[]){
   if(slot==='head')object.visible=choice===(config.hair==='original'?'original':'scalp');
-  else if(slot==='hair')object.visible=config.hair===choice&&!(root.userData.stylized&&config.accessories.includes('cap'));
+  else if(slot==='hair')object.visible=config.hair===choice&&!(root.userData.stylized&&hideHairFor(config.accessories));
   else if(slot==='extension')object.visible=choice===config.bottom&&config.footwear!=='boots';
   else if(slot==='accessory')object.visible=config.accessories.includes(choice);
-  else object.visible=config[slot]===choice;
+  else object.visible=(slot==='socks'?config.socks||'none':config[slot])===choice;
  }
 }
 let textures={},texturesPromise=null;
@@ -30,14 +31,14 @@ export function prepareVesti(root){
   const {vesti_category:category,vesti_variant_slot:slot,vesti_variant:choice}=o.userData;
   if(slot)variants.push({object:o,slot,choice});
   if(!o.isMesh)return;
-  if(!variantSlots.includes(category))return;
+  if(!(root.userData.stylized?studioColorKeys:variantSlots).includes(category))return;
   const adapt=m=>{
    const name=String(m.name||'');
    const fabric=/^(04|05|06)\s/.test(name),ribbing=/^08\s/.test(name)||/Ribana|Gola polo/.test(name),modular=name.startsWith('TINT_'+category.toUpperCase()+' |');
    if(!fabric&&!ribbing&&!modular)return m;
    const key=category+':'+m.uuid;
    if(cache.has(key))return cache.get(key);
-   const copy=m.clone();cache.set(key,copy);
+   const copy=root.userData.stylized?m:m.clone();cache.set(key,copy);
    materials.push({category,material:copy,originalColor:m.color.clone(),originalMap:m.map,ribbing,fabric,lastMap:m.map});
    return copy;
   };

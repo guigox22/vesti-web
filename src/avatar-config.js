@@ -1,3 +1,4 @@
+import {studioCatalog,studioSlots,studioAccessoryIds,studioColorKeys,sanitizeAccessories} from './studio-catalog.js?v=16';
 import {isStudioPreset,studioHairLabels,compactStudio} from './studio-config.js?v=15';
 import {compactFace} from './face-customization.js?v=15';
 // Pure avatar catalog and configuration helpers (no WebGL dependency).
@@ -8,7 +9,10 @@ export const variantPalette=Object.freeze({
  bottom:{jeans:basePalette.bottom,chino:'#a28e73',shorts:'#788668'},
  footwear:{boots:basePalette.footwear,casual:'#e0e2dd',runner:'#596f88'}
 });
-export const studioPalette=Object.freeze({hair:Object.freeze(Object.fromEntries(['original',...Object.keys(studioHairLabels)].map(k=>[k,'#30251f']))),top:{tee:'#b9c9ca',polo:'#3f7483',hoodie:'#596d80'},bottom:{jeans:'#324d60',chino:'#b3a386',shorts:'#65817e'},footwear:{boots:'#865b42',casual:'#e2dfd5',runner:'#53677f'}});
+export const studioPalette=Object.freeze(Object.fromEntries(studioSlots.map(slot=>[slot,Object.freeze(Object.fromEntries([...Object.entries(studioCatalog[slot]).map(([id,entry])=>[id,entry.color]),...(slot==='hair'?[['original','#30251f']]:[])]))])));
+export const slotsForPreset=preset=>isStudioPreset(preset)?studioSlots:variantSlots;
+export const accessoriesForPreset=preset=>isStudioPreset(preset)?studioAccessoryIds:accessoryOptions;
+export const colorKeysForPreset=preset=>isStudioPreset(preset)?studioColorKeys:variantSlots;
 export const paletteForPreset=preset=>isStudioPreset(preset)?studioPalette:variantPalette;
 export const accessoryOptions=Object.freeze(['glasses','watch','necklace','cap','backpack']);
 export const variantSlots=Object.freeze(Object.keys(variantPalette));
@@ -17,12 +21,13 @@ export function defaultCustomization(preset){
 }
 export function sanitizeCustomization(preset,data){
  const result=defaultCustomization(preset);
- for(const slot of variantSlots){
+ for(const slot of slotsForPreset(preset)){
   if(Object.hasOwn(paletteForPreset(preset)[slot],data?.[slot])&&!((preset==='vesti_female'||isStudioPreset(preset))&&slot==='hair'&&data[slot]==='original'))result[slot]=data[slot];
-  if(isHex(data?.colors?.[slot]))result.colors[slot]=data.colors[slot];
+  if(slot==='socks'&&result.socks==='none')delete result.socks;
  }
+ for(const slot of colorKeysForPreset(preset))if(isHex(data?.colors?.[slot]))result.colors[slot]=data.colors[slot];
  if(result.hair==='original'&&result.colors.hair)result.hair='short';
- result.accessories=accessoryOptions.filter(option=>Array.isArray(data?.accessories)&&data.accessories.includes(option));
+ result.accessories=isStudioPreset(preset)?sanitizeAccessories(data?.accessories):accessoryOptions.filter(option=>Array.isArray(data?.accessories)&&data.accessories.includes(option));
  const face=compactFace(data?.face);if(face)result.face=face;
  const studio=isStudioPreset(preset)?compactStudio(data?.studio):undefined;if(studio)result.studio=studio;
  return result;

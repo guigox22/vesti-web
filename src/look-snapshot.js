@@ -1,7 +1,7 @@
 import {isStudioPreset,canonicalStudio,compactStudio} from './studio-config.js?v=15';
 import {canonicalFace,compactFace} from './face-customization.js?v=15';
 // Versioned look appearance. Compatible only with the bundled Vesti geometry revision.
-import {paletteForPreset,variantSlots,accessoryOptions,isHex,itemColor} from './avatar-config.js?v=15';
+import {paletteForPreset,slotsForPreset,accessoriesForPreset,colorKeysForPreset,isHex,itemColor} from './avatar-config.js?v=16';
 import {resolveWardrobeOutfit} from './wardrobe-3d.js?v=15';
 
 export const LOOK_VERSION=2, LEGACY_LOOK_VERSION=1, MODEL_REVISION='vesti-avatar-01-v05', STUDIO_MODEL_REVISION='vesti-studio-v01';
@@ -12,16 +12,17 @@ const validPreset=preset=>preset==='vesti'||preset==='vesti_female'||isStudioPre
 function canonicalConfig(preset,value){
  if(!record(value)||!record(value.colors)||!Array.isArray(value.accessories))return null;
  const result={};
- for(const slot of variantSlots){
+ for(const slot of slotsForPreset(preset)){
+  if(slot==='socks'&&(value.socks===undefined||value.socks==='none'))continue;
   if(typeof value[slot]!=='string'||!Object.hasOwn(paletteForPreset(preset)[slot],value[slot]))return null;
   result[slot]=value[slot];
  }
  if((preset==='vesti_female'||isStudioPreset(preset))&&result.hair==='original')return null;
- if(Object.entries(value.colors).some(([slot,color])=>!variantSlots.includes(slot)||!isHex(color)))return null;
+ if(Object.entries(value.colors).some(([slot,color])=>!colorKeysForPreset(preset).includes(slot)||!isHex(color)))return null;
  if(result.hair==='original'&&value.colors.hair)return null;
- if(value.accessories.some(x=>!accessoryOptions.includes(x))||new Set(value.accessories).size!==value.accessories.length)return null;
- result.accessories=accessoryOptions.filter(x=>value.accessories.includes(x));
- result.colors={};for(const slot of variantSlots)if(Object.hasOwn(value.colors,slot))result.colors[slot]=value.colors[slot].toLowerCase();
+ if(value.accessories.some(x=>!accessoriesForPreset(preset).includes(x))||new Set(value.accessories).size!==value.accessories.length)return null;
+ result.accessories=accessoriesForPreset(preset).filter(x=>value.accessories.includes(x));
+ result.colors={};for(const slot of colorKeysForPreset(preset))if(Object.hasOwn(value.colors,slot))result.colors[slot]=value.colors[slot].toLowerCase();
  const face=canonicalFace(value.face);if(!face)return null;
  const nonNeutral=compactFace(face);if(nonNeutral)result.face=nonNeutral;
  const studio=canonicalStudio(value.studio);if(!studio||(!isStudioPreset(preset)&&value.studio!==undefined))return null;const extras=compactStudio(studio);if(extras)result.studio=extras;

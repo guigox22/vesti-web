@@ -53,22 +53,13 @@ class Collector(HTMLParser):
         if tag=='select':self.select=None
 parser=Collector();parser.feed((ROOT/'index.html').read_text(encoding='utf8'))
 assert not [k for k,v in Counter(parser.ids).items() if v>1]
-assert parser.opts['avatar-choice']=={'vesti','vesti_female','vesti_studio','vesti_studio_female'}
-assert parser.accessories==catalog['accessory']
-assert 'manual-avatar-options' not in parser.ids
-assert parser.navs==['inicio','provador','armario','looks','agenda','amigos']
-assert {'home-stage','floating-nav','scene-caption'} <= parser.classes
-assert 'sidebar' not in parser.classes
-assert {'mini-three','home-reset','open-today','account-menu','daily-overview','look-dialog','look-form','look-context','look-submit','account-sync-status','cloud-import','cloud-refresh','looks-storage-note','wardrobe-storage-note','recommendation-date','recommendation-occasion','recommendation-grid','weather-location','weather-refresh','forecast-range','calendar-connect','calendar-events','calendar-refresh','calendar-disconnect','agenda-plans','home-agenda-list','plan-dialog','plan-form','plan-date','plan-look','home-motion','face-focus','face-motion','face-editor','face-editor-title','face-field-groups','open-face-editor','reset-face','save-face','face-eye-color','home-stage','scene-weatherfx'} <= set(parser.ids)
-for cat in ['hair','top','bottom','footwear']:
-    assert f'vesti-color-{cat}' in parser.ids and f'vesti-source-{cat}' in parser.ids
-    assert parser.opts[f'vesti-choice-{cat}']==catalog[cat]|({'original','bald','sidepart','pixie','bob','curly','afro','bun','braids','longwave','fringe'} if cat=='hair' else set())
-js=(ROOT/'src/app.js').read_text(encoding='utf8')
-found=set(re.findall(r"\$\('#([a-zA-Z][\w-]*)'\)",js))
-assert not found-set(parser.ids),found-set(parser.ids)
-for filename in ['casual-walker-lod1.glb','hiker-lod1.glb']:
-    assert filename not in js
+assert parser.navs==['home','studio','styles','friends','account']
+assert {'stage','scene-nav','stage-footer'} <= parser.classes
+assert {'viewer','panel','panel-content','face-focus','style-dialog','style-form','style-name','motion','weather'} <= set(parser.ids)
+assert not any(x in parser.ids for x in ['page-armario','calendar-connect','wardrobe-form','model-file'])
+js=(ROOT/'src/social-app.js').read_text(encoding='utf8')
+assert "const models={vesti_studio:'Masculino',vesti_studio_female:'Feminino'}" in js
 if shutil.which('node'):
-    for file in ['src/app.js','src/vesti-avatar.js','src/storage.js','src/wardrobe-3d.js','src/avatar-config.js','src/look-snapshot.js','src/cloud-store.js','src/cloud-auth.js','src/cloud-config.js','src/recommendations.js','src/calendar.js','src/calendar-plans.js','src/environment.js','src/idle-motion.js','src/facial-motion.js','src/face-geometry.js','src/face-customization.js','src/face-detail.js','src/face-jaw.js','src/stylized-avatar.js','src/studio-config.js']:
-        subprocess.run(['node','--input-type=module','--check'],input=(ROOT/file).read_bytes(),check=True)
-print('OK: apenas dois presets, controles e IDs válidos.')
+    for file in (ROOT/'src').glob('*.js'):
+        subprocess.run(['node','--check',str(file)],check=True)
+print('OK: interface social, somente Studio masculino/feminino, IDs válidos.')

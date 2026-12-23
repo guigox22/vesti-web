@@ -1,0 +1,155 @@
+import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=16';
+import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=16';
+import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=15';
+import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
+import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=16';
+import {verifiedAppearance} from './look-snapshot.js?v=16';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=16';
+import {environmentFor,sceneLighting,phaseLabel,weatherLabel} from './environment.js?v=11';
+import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
+
+const $=id=>document.getElementById(id), app=$('app'),stage=$('stage'), panel=$('panel'),content=$('panel-content');
+const models={vesti_studio:'Masculino',vesti_studio_female:'Feminino'};
+const guest=await openVestiStore(),cloud=await initializeCloud(),store=cloud.store||guest;
+const saved=store.state.avatarSettings||{};
+let preset=saved.preset==='vesti_studio_female'||saved.preset==='vesti_female'?'vesti_studio_female':'vesti_studio';
+let customizations={...saved.customizations,...Object.fromEntries(Object.keys(models).map(id=>[id,sanitizeCustomization(id,saved.customizations?.[id])]))};
+const neutralBody=()=>({shape:'0',height:'100',animation:'idle'});
+const bodyByPreset={...saved.bodyByPreset};
+for(const id of Object.keys(models))if(!bodyByPreset[id])bodyByPreset[id]=saved.preset===id?{shape:saved.shape||'0',height:saved.height||'100',animation:saved.animation||'idle'}:neutralBody();
+let page='home',tab='appearance',focused=false,paused=false,busy=false,dirty=false,editRevision=0,sessionLocked=false,viewer=null,weather=null,environment=environmentFor(null);
+const config=()=>customizations[preset],body=()=>bodyByPreset[preset];
+const settings=()=>({...store.state.avatarSettings,preset,...body(),customizations,bodyByPreset,outfitColors:{}});
+const appearance=()=>({preset,...body(),manual:sanitizeCustomization(preset,config())});
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),4400)}
+function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+function button(label,action,cls='',active){const b=node('button',cls,label);b.type='button';b.onclick=action;if(active!==undefined){b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}return b}
+function heading(parent,label,description){const div=node('div','empty');div.append(node('h3','',label));if(description)div.append(node('p','',description));parent.append(div);return div}
+function setDirty(){dirty=true;editRevision++;apply();const save=$('save-character');if(save)save.textContent='Salvar personagem •'}
+function apply(){viewer?.apply(config(),body());$('avatar-title').textContent='Vesti Studio · '+models[preset]}
+function changeModel(id){if(preset===id)return;preset=id;dirty=true;editRevision++;focused=false;$('face-focus').textContent='Ver rosto';viewer?.select(id);apply();renderPanel()}
+function navigate(next){
+ if(!['home','studio','styles','friends','account'].includes(next))next='home';page=next;app.dataset.page=page;panel.hidden=page==='home';
+ for(const b of document.querySelectorAll('.scene-nav button')){if(b.dataset.page===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+ if(page!=='home'){const labels={studio:'Personalizar',styles:'Meus estilos',friends:'Amigos',account:'Minha conta'};$('panel-title').textContent=labels[page];renderPanel()}
+ requestAnimationFrame(()=>viewer?.resize());
+}
+for(const b of document.querySelectorAll('.scene-nav button'))b.onclick=()=>navigate(b.dataset.page);
+$('open-studio').onclick=()=>navigate('studio');$('close-panel').onclick=()=>navigate('home');document.querySelector('.brand').onclick=e=>{e.preventDefault();navigate('home')};
+$('face-focus').onclick=()=>{focused=!focused;viewer?.focus(focused);$('face-focus').textContent=focused?'Ver corpo':'Ver rosto';$('face-focus').setAttribute('aria-pressed',String(focused))};
+$('reset-view').onclick=()=>{focused=false;$('face-focus').textContent='Ver rosto';viewer?.focus(false)};
+function motionState(){stage.dataset.paused=String(paused||reduced.matches);$('motion').textContent=reduced.matches?'Movimento reduzido':paused?'Retomar':'Pausar';$('motion').disabled=reduced.matches;$('motion').setAttribute('aria-pressed',String(paused||reduced.matches))}
+$('motion').onclick=()=>{paused=!paused;motionState()};reduced.addEventListener('change',motionState);motionState();
+function colorControl(slot,defaultColor,container){const field=node('label','','Cor');const input=node('input');input.type='color';input.value=config().colors[slot]||defaultColor||'#b9c9ca';input.setAttribute('aria-label','Cor de '+slot);input.oninput=()=>{config().colors[slot]=input.value;setDirty()};field.append(input);container.append(field)}
+function optionsSection(parent,slot,label,hair=false){
+ const group=node('section','section'),head=node('div','section-head');head.append(node('h3','',label));const current=config()[slot]||(slot==='socks'?'none':'');
+ colorControl(slot,studioCatalog[slot][current]?.color,head);group.append(head);
+ const grid=node('div',hair?'hair-grid':'option-grid');
+ for(const [i,[id,item]] of Object.entries(studioCatalog[slot]).entries()){
+  const b=button(hair?'':item.label,()=>{if(slot==='socks'&&id==='none')delete config().socks;else config()[slot]=id;delete config().colors[slot];setDirty();renderPanel(true)},hair?'hair-card':'choice',current===id);
+  if(hair){const pic=node('span','hair-img');pic.style.backgroundPosition=(i%4*100/3)+'% '+Math.floor(i/4)*100/3+'%';b.append(pic,node('span','',item.label));}
+  else{const swatch=node('span','swatch');swatch.style.backgroundColor=item.color||'#888';b.prepend(swatch)}
+  grid.append(b)
+ }
+ group.append(grid);parent.append(group)
+}
+function selectField(parent,label,options,value,handler){const field=node('label','field',label),select=node('select');for(const [id,label] of Object.entries(options)){const o=node('option','',label);o.value=id;select.append(o)}select.value=value;select.onchange=()=>{handler(select.value);setDirty()};field.append(select);parent.append(field)}
+function sliderField(parent,label,value,min,max,handler){const field=node('label','field'),name=node('span','',label+' · '+value),range=node('input');range.type='range';range.min=min;range.max=max;range.value=value;range.oninput=()=>{name.textContent=label+' · '+range.value;handler(range.value);setDirty()};field.append(name,range);parent.append(field)}
+function renderAppearance(parent){
+ optionsSection(parent,'hair','Cabelo',true);
+ if(hideHairFor(config().accessories))parent.append(node('p','note','O acessório escolhido cobre o cabelo. Retire-o para ver o penteado.'));
+ const studio=sanitizeStudio(config().studio),face=sanitizeFace(config().face);
+ const identity=node('details');identity.append(node('summary','','Pele e detalhes do rosto'));
+ for(const [key,field] of Object.entries(studioOptions))selectField(identity,field.label,field.options,studio[key],value=>{config().studio={...sanitizeStudio(config().studio),[key]:value}});
+ selectField(identity,'Cor dos olhos',{...eyeColors,original:'Azul acinzentado padrão'},face.eyeColor,value=>{config().face={...sanitizeFace(config().face),eyeColor:value}});parent.append(identity);
+ for(const group of faceSliderGroups){const d=node('details');d.append(node('summary','',group.label));for(const [key,label] of group.fields)sliderField(d,label,face[key],-100,100,value=>{config().face={...sanitizeFace(config().face),[key]:Number(value)}});parent.append(d)}
+ const proportion=node('details');proportion.append(node('summary','','Proporções e pose'));sliderField(proportion,'Altura',body().height,90,110,value=>{body().height=value});sliderField(proportion,'Largura',body().shape,-8,8,value=>{body().shape=value});selectField(proportion,'Pose',{idle:'Natural',vesti_pose:'Pose Vesti'},body().animation,value=>{body().animation=value;viewer?.pose(value)});parent.append(proportion);
+ parent.append(button('Redefinir apenas este personagem',()=>{if(!confirm('Redefinir a aparência deste personagem?'))return;customizations[preset]=defaultCustomization(preset);bodyByPreset[preset]=neutralBody();viewer?.pose('idle');setDirty();renderPanel(true)},'account-button'))
+}
+const families={head:'Chapéus e bonés',eyes:'Óculos',neck:'Colares e lenços',wrist:'Relógios e pulseiras',bag:'Bolsas e mochilas',ears:'Acessórios de orelha',waist:'Cintos',face:'Acessórios de rosto',other:'Outros acessórios'};
+function renderAccessories(parent){
+ const groups=new Map();for(const [id,item] of Object.entries(studioCatalog.accessory)){const key=item.family||'other';if(!groups.has(key))groups.set(key,[]);groups.get(key).push([id,item])}
+ for(const [family,items] of groups){const section=node('section','section');section.append(node('h3','',families[family]||family));const grid=node('div','option-grid');
+  for(const [id,item] of items){const active=config().accessories.includes(id),b=button(item.label,()=>{config().accessories=toggleAccessory(config().accessories,id);setDirty();renderPanel(true)},'choice',active);const swatch=node('span','swatch');swatch.style.backgroundColor=item.color; b.prepend(swatch);grid.append(b)}
+  section.append(grid);
+  for(const [id,item] of items.filter(([id])=>config().accessories.includes(id))){const row=node('div','section-head');row.style.marginTop='9px';row.append(node('span','note',item.label));colorControl('acc_'+id,item.color,row);section.append(row)}
+  parent.append(section)
+ }
+}
+function renderStudio(){
+ const modelSwitch=node('div','model-switch');for(const [id,label] of Object.entries(models))modelSwitch.append(button(label,()=>changeModel(id),'',preset===id));content.append(modelSwitch);
+ const tabs=node('div','tabs');for(const [id,label] of Object.entries({appearance:'Aparência',clothes:'Roupas',shoes:'Calçados',accessories:'Acessórios'}))tabs.append(button(label,()=>{tab=id;renderPanel()},'',tab===id));content.append(tabs);
+ if(tab==='appearance')renderAppearance(content);else if(tab==='clothes'){optionsSection(content,'top','Parte de cima');optionsSection(content,'bottom','Parte de baixo')}else if(tab==='shoes'){optionsSection(content,'footwear','Calçados');optionsSection(content,'socks','Meias')}else renderAccessories(content);
+ const actions=node('div','actions'),save=button(dirty?'Salvar personagem •':'Salvar personagem',saveCharacter,'primary');save.id='save-character';save.disabled=busy||store.readOnly;actions.append(save,button('Salvar estilo',()=>{$('style-name').value='';$('style-dialog').showModal()}));content.append(actions);
+ if(store.readOnly)content.append(node('p','note',store.message))
+}
+async function persist(fn,success){if(sessionLocked||busy||store.readOnly){toast(store.message||'Aguarde ou recarregue antes de salvar.');return false}busy=true;try{await store.save(fn(store.state));toast(success);return true}catch(e){toast(e.message||'Não foi possível confirmar o salvamento.');return false}finally{busy=false}}
+async function saveCharacter(){const revision=editRevision,value=structuredClone(settings());if(await persist(s=>withAvatarSettings(s,value),cloud.user?'Personagem salvo na sua conta.':'Personagem salvo neste dispositivo.')){dirty=revision!==editRevision;if(page==='studio')renderPanel(true)}}
+$('cancel-style').onclick=()=>$('style-dialog').close();
+$('style-form').onsubmit=async e=>{e.preventDefault();const name=$('style-name').value.trim(),look=structuredClone(appearance());if(await persist(s=>withCompleteLook(s,[],look,name),'Estilo salvo!')){$('style-dialog').close();navigate('styles')}};
+function renderStyles(){
+ const looks=store.state.looks.flatMap(l=>{const a=verifiedAppearance(l);return a&&Object.hasOwn(models,a.preset)&&l.items.length===0?[{l,a}]:[]});
+ if(!looks.length){const empty=heading(content,'Crie seu primeiro estilo','Salve combinações completas de roupas, acessórios, rosto e proporções para usar novamente.');empty.append(button('Criar estilo',()=>navigate('studio'),'primary account-button'));return}
+ for(const {l,a} of looks){const card=node('article','style-card');card.append(node('h3','',l.name),node('p','note',models[a.preset]+' · '+(studioCatalog.top[a.manual.top]?.label||'')+' · '+(studioCatalog.bottom[a.manual.bottom]?.label||'')));
+ const actions=node('div','actions');actions.append(button('Usar estilo',()=>{preset=a.preset;customizations[preset]=sanitizeCustomization(preset,a.manual);bodyByPreset[preset]={shape:String(a.shape),height:String(a.height),animation:a.animation};dirty=true;editRevision++;viewer?.select(preset);apply();navigate('studio')},'primary'),button('Excluir',async()=>{if(confirm('Excluir este estilo salvo?')&&await persist(s=>withoutLook(s,l.id),'Estilo excluído.'))renderPanel()}));card.append(actions);content.append(card)}
+}
+function renderFriends(){heading(content,'Seu mundo social','A próxima etapa do Vesti será conectar pessoas e seus personagens. Amigos, visitas, presentes e chat ainda não estão disponíveis.')}
+function exportBackup(){if(store.readOnly&&cloud.configured){toast('Dados da conta indisponíveis.');return}const blob=new Blob([JSON.stringify({exportVersion:1,source:cloud.user?'conta':'navegador',exportedAt:new Date().toISOString(),state:store.state},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='vesti-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+function renderAccount(){
+ const info=cloud.user?(cloud.user.user_metadata?.full_name||cloud.user.email||'Conta Google'):'Seu dispositivo';
+ heading(content,info,cloud.user?'Personagens e estilos vinculados à conta Google.':cloud.configured?'Entre com Google para acessar seus personagens na nuvem.':'O salvamento local funciona normalmente. A integração da conta Google com a nuvem ainda precisa ser configurada.');
+ if(cloud.error)content.append(node('p','note',cloud.error));
+ if(cloud.user||cloud.error&&cloud.client){content.append(button('Sair da conta Google',async()=>{if(dirty&&!confirm('Sair sem salvar as alterações?'))return;const {error}=await cloud.client.auth.signOut({scope:'local'});if(error){toast('Não foi possível sair.');return}location.reload()},'account-button'))}
+ else if(cloud.configured){content.append(button('Entrar com Google',async()=>{try{await loginWithGoogle(cloud.client,location.origin+location.pathname)}catch(e){toast(e.message)}},'primary account-button'))}
+ else{const google=node('div');google.id='google-local';content.append(google);showGoogleProfile(google)}
+ if(store.readOnly)content.append(node('p','note',store.message));
+ content.append(button('Exportar backup',exportBackup,'account-button'));
+ content.append(node('p','note','Os dados anteriores foram preservados. O novo Vesti usa somente os modelos Studio e o catálogo virtual.'));
+}
+let googleProfile=null,googleLoading=false;
+function showGoogleProfile(element){
+ if(googleProfile){element.append(node('p','note','Perfil Google: '+googleProfile),button('Desconectar perfil',()=>{googleProfile=null;window.google?.accounts?.id?.disableAutoSelect();renderPanel()},'account-button'));return}
+ const render=()=>{if(!element.isConnected||!window.google?.accounts?.id)return;element.replaceChildren(node('p','note','O login abaixo identifica apenas o perfil nesta sessão; não sincroniza dados.'));window.google.accounts.id.initialize({client_id:'258757702973-m4m6iq6odrcjh70ou04qbsnmpksqlvsb.apps.googleusercontent.com',callback:({credential})=>{try{const payload=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));googleProfile=String(payload.name||payload.email||'Google');renderPanel()}catch{toast('Não foi possível exibir o perfil Google.')}},auto_select:false});window.google.accounts.id.renderButton(element,{type:'standard',theme:'outline',size:'medium',shape:'pill',text:'signin_with',locale:'pt-BR'})};
+ element.append(node('p','note','O login abaixo identifica apenas o perfil nesta sessão; não sincroniza dados.'));
+ if(window.google?.accounts?.id)render();else if(!googleLoading){googleLoading=true;const script=node('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=()=>{googleLoading=false;const current=$('google-local');if(current)showGoogleProfile(current)};script.onerror=()=>{googleLoading=false;element.append(node('p','note','Login Google indisponível.'))};document.head.append(script)}
+}
+function renderPanel(keepScroll=false){const top=keepScroll?content.scrollTop:0;content.replaceChildren();if(page==='studio')renderStudio();else if(page==='styles')renderStyles();else if(page==='friends')renderFriends();else if(page==='account')renderAccount();content.scrollTop=top}
+
+for(let i=0;i<54;i++){const dot=node('div','drop');dot.style.setProperty('--x',(i*83%103)+'%');dot.style.setProperty('--dur',(.7+(i%8)*.12)+'s');dot.style.setProperty('--delay',(-i*.17)+'s');$('weather-fx').append(dot)}
+function weatherUpdate(){environment=environmentFor(weather);stage.dataset.phase=environment.phase;stage.dataset.weather=environment.weather;$('weather').textContent=weather?.current?Math.round(weather.current.temp)+'° · São Paulo · '+weatherLabel[environment.weather]:'⌁ '+phaseLabel[environment.phase]+' · clima indisponível';viewer?.lighting(environment)}
+async function refreshWeather(){try{const resp=await fetch(forecastURL(-23.55,-46.63),{signal:AbortSignal.timeout(9000)});if(!resp.ok)throw Error();weather=normalizeForecast(await resp.json())}catch{weather=null}weatherUpdate()}
+$('weather').onclick=refreshWeather;weatherUpdate();refreshWeather();setInterval(weatherUpdate,60000);setInterval(refreshWeather,15*60000);
+
+async function initializeViewer(){
+ const canvas=$('viewer');let root=null,renderer,scene,camera,controls,lighting,rootPreset,idle,face;
+ try{
+  const [THREE,{OrbitControls},model,variant,{createIdleMotion}]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('./stylized-avatar.js?v=16'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=11')]);
+  renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  canvas.replaceChildren(renderer.domElement);scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(32,1,.1,50);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=.7;controls.maxDistance=10;controls.maxPolarAngle=Math.PI*.87;
+  const hemi=new THREE.HemisphereLight(0xffffff,0x899486,1.4),key=new THREE.DirectionalLight(0xfff5db,2.3),fill=new THREE.DirectionalLight(0xcfe4ff,.75);key.position.set(3,5,4);fill.position.set(-4,2,-3);scene.add(hemi,key,fill);
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.40,48),new THREE.MeshBasicMaterial({color:0x15221d,transparent:true,opacity:.22,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.003;scene.add(shadow);
+  let lastWidth=0,lastHeight=0;
+  function fit(){const height=2.36*Number(body().height)/100,aspect=camera.aspect,tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),target=focused?1.95*Number(body().height)/100:height*.49,z=focused?Math.max(.92,.48/(2*tan*Math.min(aspect,1))):Math.max(height*1.10/(2*tan),1.05/(2*tan*aspect));controls.minDistance=focused?.55:1.7;controls.target.set(0,target,0);camera.position.set(0,target+(focused?0:.06),z);controls.update()}
+  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||w===lastWidth&&h===lastHeight)return;lastWidth=w;lastHeight=h;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);fit()}
+  function select(id){if(rootPreset===id&&root)return;if(root){scene.remove(root);variant.releaseVesti(root);model.releaseStylizedAvatar(root)}root=model.createStylizedAvatar(id);variant.prepareVesti(root);rootPreset=id;scene.add(root);idle=createIdleMotion(root);face=model.createStylizedFaceMotion(root);fit()}
+  let lastPose;
+  function doApply(c,b){if(!root)return;variant.setVestiVariants(root,c);variant.setVestiColors(root,c.colors);model.applyStylizedAppearance(root,c);root.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);if(lastPose!==b.animation){lastPose=b.animation;idle?.reset();variant.setVestiPose(root,b.animation==='vesti_pose')}}
+  lighting=env=>{const l=sceneLighting(env);hemi.color.set(l.sky);hemi.groundColor.set(l.ground);hemi.intensity=l.hemisphere;key.color.set(l.keyColor);key.intensity=l.key;fill.color.set(l.fillColor);fill.intensity=l.fill};
+  viewer={select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:fit,lighting,pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
+  select(preset);apply();lighting(environment);resize();new ResizeObserver(resize).observe(canvas);
+  let last=performance.now();renderer.setAnimationLoop(time=>{const dt=Math.min(.05,Math.max(0,(time-last)/1000));last=time;if(document.hidden||!canvas.clientWidth)return;controls.update();if(!paused&&!reduced.matches){if(body().animation==='idle')idle?.update(dt);face?.update(dt)}renderer.render(scene,camera)});
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('O 3D foi interrompido. Recarregue o Vesti para recuperar a prévia.');renderer.setAnimationLoop(null)});
+ }catch(error){
+  console.warn('Vesti Studio 3D indisponível:',error);renderer?.dispose();const img=node('img');img.alt='Prévia estática do personagem padrão';canvas.replaceChildren(img);
+  const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},lighting(){}};select(preset);$('viewer-hint').textContent='Prévia estática · alterações salvas, mas o 3D está indisponível';for(const id of ['face-focus','reset-view','motion'])$(id).disabled=true
+ }
+}
+function lockAndReload(){if(sessionLocked)return;sessionLocked=true;dirty=false;store.close();if(store!==guest)guest.close();document.body.style.visibility='hidden';location.replace(new URL('./',location.href).href)}
+if(cloud.configured)cloud.client?.auth.onAuthStateChange((event,session)=>{
+ const changed=['SIGNED_IN','TOKEN_REFRESHED','INITIAL_SESSION'].includes(event)&&cloud.user&&session?.user?.id!==cloud.user.id;
+ const signedOut=event==='SIGNED_OUT'&&Boolean(cloud.store),signedIn=event==='SIGNED_IN'&&!cloud.user&&!cloud.store&&session?.user?.id;
+ if(changed||signedOut||signedIn)lockAndReload()
+});
+apply();initializeViewer();
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});

@@ -1,4 +1,26 @@
-# Vesti Web — versão 0.15.0
+# Vesti Web — versão 0.16.0
+
+## Nova direção: estúdio de personagens e futura rede social
+
+O Vesti deixa de ser um aplicativo de inventário de roupas e planejamento de agenda. A nova interface oferece apenas os modelos originais **Vesti Studio masculino e feminino**, com personagem central em 3D, cenário por horário/clima de São Paulo, rotação, zoom, aproximação do rosto e animações naturais. Escolhas são compartilhadas entre ambos os modelos, com ajustes de proporções de cada corpo.
+
+- Coleção de 17 partes de cima, 11 partes de baixo (incluindo saias), 11 calçados, 4 meias (mais opção sem meias), 24 acessórios e 16 penteados (incluindo sem cabelo). Cores editáveis por peça/categoria, acessórios com grupos mutuamente exclusivos, 16 ajustes faciais e opções de pele, olhos, lábios, barba, sardas e brincos.
+- **Estúdio → Salvar personagem** persiste as configurações separadas dos dois personagens. **Salvar estilo** cria um snapshot completo de aparência sem foto ou item de inventário, recuperável em **Estilos**.
+- O cadastro de peças reais, inventário, recomendações e agenda não fazem mais parte da interface. Os registros antigos e os modelos realistas permanecem preservados para migração/rollback, sem serem oferecidos ao usuário. Exportação de backup disponível em Conta.
+- O sistema social (amigos, visitas, presentes, mensagens) ainda não foi implementado. O armazenamento local via IndexedDB continua disponível; o login Google com banco em nuvem requer provisionamento do Supabase descrito no histórico abaixo.
+- Peças 3D originais construídas proceduralmente, sem marcas ou assets de jogos. As categorias são exclusivas; não há simulação de tecido ou encaixe físico. Alguns itens volumosos podem se sobrepor. Validação de todas as combinações e desempenho em celulares reais ainda pendentes.
+
+## Desenvolvimento
+
+Abra o projeto por um servidor HTTP (GitHub Pages em produção). Three.js r170 é carregado por import map. Rodar `npm ci && npm test` para testes de persistência, catálogo e compatibilidade; `python tests/check_vesti.py` valida interface e assets históricos.
+
+---
+
+## Histórico técnico das versões anteriores
+
+O restante deste arquivo documenta funcionalidades anteriores, não disponíveis na nova interface.
+
+### Vesti Web — versão 0.15.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
 
