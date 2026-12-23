@@ -66,7 +66,7 @@
 .stage[data-place=indoor][data-phase][data-weather] .scene-sky{background:#d8cdb9;filter:none}
 .stage[data-place=indoor] .scene-haze{background:linear-gradient(180deg,#182a3488,transparent 20%,transparent 77%,#14252bd9)}
 .stage[data-place=indoor] #weather-fx{display:none}
-.stage.place-changing #viewer{animation:vesti-place-reveal .45s ease-out}
+.stage:not([data-render="3d"]).place-changing #viewer{animation:vesti-place-reveal .45s ease-out}
 @keyframes vesti-place-reveal{from{opacity:.14}to{opacity:1}}
 .viewer-tools{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 130px)}
 .viewer-tools button:disabled,.world-button:disabled{opacity:.45;cursor:default}
@@ -161,15 +161,15 @@
  .explore-header{padding:max(14px,env(safe-area-inset-top)) 12px 18px;gap:5px}.explore-header button{font-size:11px;padding:9px 10px}.explore-title h2{font-size:20px}.explore-title small{font-size:8px;letter-spacing:.7px}
  .explore-bottom{padding:12px 15px max(18px,env(safe-area-inset-bottom));gap:10px}.explore-joystick{width:142px;height:142px}
  .explore-touch{display:block}.explore-keyboard{display:none}.explore-tip p{display:none}
- #app[data-page=explore][data-explore-mode=map] #explore-map{inset:80px 0 165px;height:calc(100% - 245px)}
+ 
 }
 @media(max-width:350px){.explore-header button{padding:8px 7px}.explore-title h2{font-size:17px}.explore-title small{font-size:7px}.explore-joystick{width:122px;height:122px}.joystick-knob{width:47px;height:47px}}
 
 /* One continuous render surface, with UI layered on top. */
-.stage[data-render=3d] .scene-sky,.stage[data-render=3d] .scene-haze{visibility:hidden}
-.stage[data-render=3d] #weather-fx{z-index:4}
-#app[data-page=home] .stage[data-render=3d] #viewer{inset:0}
-.stage[data-render=3d] #viewer canvas{touch-action:none}
+/* Valid quoted value: CSS identifiers cannot begin with a digit. */
+#app .stage[data-render="3d"] :is(.scene-sky,.scene-haze,#weather-fx){display:none!important}
+#app .stage[data-render="3d"] #viewer{inset:0!important;display:block;width:100%;height:100%;border:0;border-radius:0;overflow:hidden}
+#app .stage[data-render="3d"] #viewer canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #explore-map{touch-action:none}
 .explore-bottom{pointer-events:none}
 .explore-control-box{pointer-events:none}
@@ -177,8 +177,14 @@
 .explore-tip p{flex-basis:100%}
 #explore-camera-reset{font-size:11px;padding:7px 9px;white-space:nowrap}
 #world-view[aria-pressed=true]{background:#2a534dcf;border-color:#ddf8e8}
-@media(max-width:760px){.explore-tip p{display:block;font-size:10px;max-width:145px;margin:2px 0 0}.explore-tip span{font-size:10px;padding:6px 9px}#app[data-page=home] .stage[data-render=3d] #viewer{inset:0 0 0}.viewer-tools{max-width:calc(100% - 24px)}}
+@media(max-width:760px){.explore-tip p{display:block;font-size:10px;max-width:145px;margin:2px 0 0}.explore-tip span{font-size:10px;padding:6px 9px}.viewer-tools{max-width:calc(100% - 24px)}}
 
-.stage[data-render=3d] .stage-header{background:linear-gradient(180deg,#14292f95,transparent)}
-.stage[data-render=3d] .stage-footer{text-shadow:0 1px 8px #173530aa}
-.stage[data-render=3d] .stage-footer button{text-shadow:none}
+.stage[data-render="3d"] .stage-header{background:linear-gradient(180deg,#14292f95,transparent)}
+.stage[data-render="3d"] .scene-nav{box-shadow:0 4px 18px #172a3540}
+.stage[data-render="3d"] .stage-footer{text-shadow:0 1px 8px #173530aa;background:linear-gradient(0deg,#13292c9e,transparent)}
+.stage[data-render="3d"] .stage-footer button{text-shadow:none}
+
+/* Emergency map is also continuous; its CSS rain belongs over the map only. */
+#app[data-page=explore][data-explore-mode=map] #explore-map{inset:0;width:100%;height:100%}
+#app[data-page=explore][data-explore-mode=map] .stage :is(.scene-sky,.scene-haze){display:none!important}
+#app[data-page=explore][data-explore-mode=map] .stage:is([data-weather=rain],[data-weather=storm],[data-weather=snow]) #weather-fx{display:block!important;z-index:4}

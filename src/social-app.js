@@ -5,15 +5,16 @@ import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v
 import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=21';
 import {verifiedAppearance} from './look-snapshot.js?v=16';
 import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=21';
-import {environmentFor,sceneLighting,phaseLabel,weatherLabel} from './environment.js?v=11';
+import {environmentFor,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
 import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=21';
 import {normalizeWorld,PET_COATS} from './world-state.js?v=21';
 import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,buyItem,toggleItem,levelInfo,achievements,SHOP,BOARD_SIZE,CRYSTALS} from './progression.js?v=21';
 import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=23';
 import {connectExploreInput} from './explore-input.js?v=23';
-import {paintExploreMap} from './explore-park.js?v=23';
-import {newOrbit,rotateOrbit,zoomOrbit,orbitPosition,frameDistance,cameraRelative,connectOrbitGestures} from './orbit-camera.js?v=23';
+import {paintExploreMap} from './explore-park.js?v=24';
+import {createSceneWeather,cabinRainFloor} from './scene-weather.js?v=24';
+import {newOrbit,rotateOrbit,zoomOrbit,orbitPosition,frameDistance,cameraRelative,connectOrbitGestures,sceneViewport} from './orbit-camera.js?v=24';
 import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=18';
 
 const $=id=>document.getElementById(id), app=$('app'),stage=$('stage'), panel=$('panel'),content=$('panel-content');
@@ -68,10 +69,10 @@ function advanceExplorer(dt){
 function drawMapFrame(time){
  if(page!=='explore'||exploreMode!=='map')return;
  const dt=Math.min(.05,Math.max(0,(time-mapLast)/1000));mapLast=time;
- if(!document.hidden){advanceExplorer(dt);paintExploreMap($('explore-map'),walker,exploreOrbit)}
+ if(!document.hidden){advanceExplorer(dt);paintExploreMap($('explore-map'),walker,exploreOrbit,environment)}
  mapFrame=requestAnimationFrame(drawMapFrame)
 }
-function resetExplorer(){walker=newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();$('explore-status').textContent='Parado';viewer?.resetExplore?.();if(exploreMode==='map')paintExploreMap($('explore-map'),walker,exploreOrbit)}
+function resetExplorer(){walker=newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();$('explore-status').textContent='Parado';viewer?.resetExplore?.();if(exploreMode==='map')paintExploreMap($('explore-map'),walker,exploreOrbit,environment)}
 function navigate(next){
  if(!entered)return;
  if(!['home','studio','styles','friends','account','pet','games','explore'].includes(next))next='home';
@@ -393,32 +394,32 @@ $('weather').onclick=refreshWeather;
 async function initializeViewer(){
  const canvas=$('viewer');let root=null,renderer,scene,camera,gestures,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace;
  try{
-  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=22'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=23'),import('./explore-park.js?v=23'),import('./studio-walk-rig.js?v=22')]);
-  renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
+  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=22'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=23'),import('./explore-park.js?v=24'),import('./studio-walk-rig.js?v=22')]);
+  renderer=new THREE.WebGLRenderer({alpha:false,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
   const el=renderer.domElement;el.tabIndex=0;const homeLabel='Arraste para girar a câmera; pinça ou roda para aproximar. Use setas e teclas + e - quando a câmera estiver em foco.';el.setAttribute('aria-label',homeLabel);canvas.replaceChildren(el);
   // One scene and one perspective camera: all objects occlude and move
   // together in screen space, without changing their world transforms.
   scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.06,105);
   const hemi=new THREE.HemisphereLight(0xffffff,0x899486,1.4),key=new THREE.DirectionalLight(0xfff5db,2.3),fill=new THREE.DirectionalLight(0xcfe4ff,.75);key.position.set(3,5,4);fill.position.set(-4,2,-3);scene.add(hemi,key,fill);
-  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.40,48),new THREE.MeshBasicMaterial({color:0x15221d,transparent:true,opacity:.22,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.026;scene.add(shadow);worldScene=createVestiWorld(THREE,scene);
-  const tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));let lastWidth=0,lastHeight=0;
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.40,48),new THREE.MeshBasicMaterial({color:0x15221d,transparent:true,opacity:.22,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.026;scene.add(shadow);worldScene=createVestiWorld(THREE,scene);const atmosphere=createSceneWeather(THREE,scene,{lights:{hemi,key,fill},groundHeight:cabinRainFloor});
+  const tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));let lastWidth=0,lastHeight=0,viewFraction=1,viewAspect=1;
   let homeOrbit=newOrbit(),target=new THREE.Vector3(),baseDistance=5;
   function fit(){
-   const height=2.36*Number(body().height)/100,aspect=Math.max(.15,camera.aspect);
-   if(focused){target.set(0,1.95*Number(body().height)/100,0);baseDistance=Math.max(.84,.54/(2*tan*Math.min(aspect,1)))}
+   const height=2.36*Number(body().height)/100,aspect=Math.max(.15,viewAspect),visibleTan=tan*viewFraction;
+   if(focused){target.set(0,1.95*Number(body().height)/100,0);baseDistance=Math.max(.84,.54/(2*visibleTan*Math.min(aspect,1)))}
    else if(wideView){
     target.set(world.place==='indoor'?0:2.15,world.place==='indoor'?1.15:1.45,world.place==='indoor'?-.35:-1.9);
    }else{
     const isStudio=page==='studio';
     target.set(isStudio?0:.30,height*(isStudio?.49:.53),0);
-    baseDistance=Math.max(height*(isStudio?1.16:1.75)/(2*tan),(isStudio?1.55:2.75)/(2*tan*aspect));
+    baseDistance=Math.max(height*(isStudio?1.16:1.75)/(2*visibleTan),(isStudio?1.55:2.75)/(2*visibleTan*aspect));
    }
    updateCamera();
   }
   function updateCamera(){
    if(wideView){
     const bounds=world.place==='indoor'?{min:{x:-3.8,y:0,z:-3.4},max:{x:3.8,y:3.15,z:2.7}}:{min:{x:-.65,y:0,z:-5.25},max:{x:5.5,y:3.6,z:1.1}};
-    baseDistance=frameDistance(bounds,target,homeOrbit,tan,Math.max(.15,camera.aspect),.80);
+    baseDistance=frameDistance(bounds,target,homeOrbit,tan*viewFraction,Math.max(.15,viewAspect),.80);
    }
    const p=orbitPosition(target,homeOrbit,baseDistance);
    camera.position.set(p.x,Math.max(.14,p.y),p.z);camera.lookAt(target);camera.updateProjectionMatrix();worldScene.view(camera)
@@ -432,7 +433,14 @@ async function initializeViewer(){
     else{homeOrbit=zoomOrbit(homeOrbit,factor,{minZoom:.52,maxZoom:focused?1.52:wideView?2.1:1.65});updateCamera()}
    },keyboard:()=>page!=='explore',reset:resetHome});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)gestures.clear()});window.addEventListener('blur',()=>gestures.clear());
-  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;if(w!==lastWidth||h!==lastHeight){lastWidth=w;lastHeight=h;camera.aspect=w/h;renderer.setSize(w,h)}fit()}
+  function resize(){
+   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+   if(w!==lastWidth||h!==lastHeight){lastWidth=w;lastHeight=h;renderer.setSize(w,h,false)}
+   const visible=compact.matches&&!panel.hidden&&page!=='explore'?h-panel.offsetHeight:h;
+   const layout=sceneViewport(w,h,visible);viewFraction=layout.fraction;viewAspect=layout.aspect;
+   camera.aspect=w/h;if(layout.offsetY>0)camera.setViewOffset(w,h,0,layout.offsetY,w,h);else camera.clearViewOffset();
+   fit()
+  }
   function makePrismPin(target=root){
    const chest=target.getObjectByName('chest'),pin=new THREE.Group();pin.position.set(-.16,.028,.182);
    const rim=new THREE.Mesh(new THREE.OctahedronGeometry(.061),new THREE.MeshStandardMaterial({color:0xe9bc60,metalness:.45,roughness:.3}));rim.scale.set(.85,1,.31);pin.add(rim);
@@ -448,7 +456,7 @@ async function initializeViewer(){
   }
   function startExplore(){
    stopExplore();
-   if(!park)park=createExplorePark(THREE);
+   if(!park)park=createExplorePark(THREE);park.atmosphere.set(environment);
    // A separate copy preserves the studio pose, camera, and world. Only the
    // chosen visible outfit is rigged, avoiding skinning unused clothes.
    exploreRoot=model.createStylizedAvatar(preset);variant.prepareVesti(exploreRoot);
@@ -465,13 +473,7 @@ async function initializeViewer(){
    if(!exploreRoot||!park)return;exploreRoot.position.set(walker.x,0,walker.z);exploreRoot.rotation.y=walker.yaw;
    exploreRig.apply(walkAngles(0,0));park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit)
   }
-  lighting=env=>{
-   const inside=world.place==='indoor',l=inside?{sky:0xfff7e9,ground:0xb2a795,hemisphere:1.65,keyColor:0xffecd4,key:2.15,fillColor:0xe0edff,fill:.85}:sceneLighting(env);
-   hemi.color.set(l.sky);hemi.groundColor.set(l.ground);hemi.intensity=l.hemisphere;key.color.set(l.keyColor);key.intensity=l.key;fill.color.set(l.fillColor);fill.intensity=l.fill;
-   const cloudy=['cloudy','rain','storm','fog','snow'].includes(env.weather),night=env.phase==='night',twilight=['dawn','dusk'].includes(env.phase);
-   const sky=inside?0xb9b5a6:night?0x253b55:env.weather==='storm'?0x728498:cloudy?0xb2c5cf:twilight?0xe7b8a0:0xa9d6e4;
-   scene.background=new THREE.Color(sky);scene.fog=inside?null:new THREE.Fog(sky,env.weather==='fog'?7:20,env.weather==='fog'?25:63);
-  };
+  lighting=env=>{atmosphere.set(env,world.place==='indoor');park?.atmosphere.set(env)};
   viewer={startExplore,stopExplore,resetExplore,select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:()=>{homeOrbit=newOrbit({pitch:focused?0:.13});fit()},reset:resetHome,frame:resetHome,lighting,world:value=>{worldScene.apply(value);shadow.position.y=.026;worldScene.view(camera);if(prismPin)prismPin.visible=value.progress.equipped.includes('prismPin')},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
   stage.dataset.render='3d';wideView=world.place==='indoor';syncWide();
   select(preset);apply();applyWorld();motionState();resize();new ResizeObserver(resize).observe(canvas);
@@ -484,10 +486,10 @@ async function initializeViewer(){
     exploreRoot.position.set(state.x,p.bob,state.z);exploreRoot.rotation.y=state.yaw;exploreRig.apply(p);
     if(!reduced.matches)exploreFace?.update(dt);
     park.follow(state,camera.aspect,dt,false,reduced.matches,exploreOrbit);
-    renderer.setClearColor(0xb2d5df,1);renderer.clear();renderer.render(park.scene,park.camera);return
+    park.atmosphere.update(reduced.matches||paused?0:dt,park.camera);renderer.setClearColor(park.scene.background,1);renderer.clear();renderer.render(park.scene,park.camera);return
    }
    if(!paused&&!reduced.matches){const natural=body().animation==='idle',greeting=idle?.greeting;if(natural||greeting){idle?.update(dt,{automatic:natural});if(!natural&&greeting&&!idle.greeting){idle.reset();variant.setVestiPose(root,true)}}face?.update(dt);worldScene.update(dt)}
-   renderer.setClearColor(0,0);renderer.clear();renderer.render(scene,camera)
+   atmosphere.update(paused||reduced.matches?0:dt,camera);renderer.setClearColor(scene.background,1);renderer.clear();renderer.render(scene,camera)
   });
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer.setAnimationLoop(null);delete stage.dataset.render;if(page==='explore'){exploreMode='map';app.dataset.exploreMode='map';$('explore-mode-label').textContent='MAPA 2D · 3D INDISPONÍVEL';mapLast=performance.now();mapFrame=requestAnimationFrame(drawMapFrame)}toast('O 3D foi interrompido. Recarregue o Vesti para recuperar a prévia.')});
  }catch(error){console.warn('Vesti Studio 3D indisponível:',error);renderer?.dispose();delete stage.dataset.render;const img=node('img');img.alt='Prévia estática do personagem padrão';canvas.replaceChildren(img);const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},reset(){},lighting(){}};select(preset);motionState();$('viewer-hint').textContent='Prévia estática · jogos e salvamento funcionam sem 3D';for(const id of ['face-focus','reset-view','motion','wave','house-toggle','world-view'])$(id).disabled=true}

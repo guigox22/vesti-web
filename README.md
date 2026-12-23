@@ -1,3 +1,14 @@
+# Vesti Web — versão 0.24.0
+
+## Ambiente 3D em tela cheia e clima integrado
+
+- Corrigida a regra CSS do modo 3D (o valor `3d` precisa estar entre aspas). O canvas agora cobre toda a área do aplicativo, inclusive em celulares; a fotografia, a névoa CSS e a chuva antiga ficam ocultas quando o motor 3D está ativo. Os botões permanecem sobre a cena.
+- O mesmo céu, iluminação e neblina dependentes do horário e da previsão atual de São Paulo são usados no jardim e no Parque Vesti. Chuva, tempestade mais intensa e neve usam partículas tridimensionais que respeitam a profundidade da cena; o telhado protege o volume da casa. Interior sem precipitação, com luz própria. Céus limpo, parcialmente nublado, nublado, nevoeiro, nascer/pôr do sol e noite têm paletas distintas.
+- O painel de personalização mobile usa deslocamento de projeção para enquadrar o avatar acima do painel, sem cortar o mundo. O mapa 2D de emergência também ocupa toda a área do app e recebe o clima/horário.
+- Sem alterar a conta, customizações, móveis, pet ou controles. Os testes cobrem seletor CSS, viewport, condições climáticas e geometria/partículas no Three; a avaliação gráfica 3D em aparelhos reais permanece necessária.
+
+---
+
 # Vesti Web — versão 0.23.0
 
 ## Joystick analógico, câmera livre e casa em mundo 3D

@@ -1,10 +1,11 @@
 import {PARK_OBSTACLES,PARK_BOUNDS} from './explore-motion.js?v=23';
 import {newOrbit,orbitPosition} from './orbit-camera.js?v=23';
+import {createSceneWeather} from './scene-weather.js?v=24';
 // Original compact park: shared geometry and low-poly props for phones.
 export function createExplorePark(THREE){
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(44,1,.1,80);
  scene.background=new THREE.Color(0xb2d5df);scene.fog=new THREE.Fog(0xb2d5df,20,54);
- const hemi=new THREE.HemisphereLight(0xffffff,0x79956d,2.1),sun=new THREE.DirectionalLight(0xffe8c5,2.15);sun.position.set(-5,10,7);scene.add(hemi,sun);
+ const hemi=new THREE.HemisphereLight(0xffffff,0x79956d,2.1),sun=new THREE.DirectionalLight(0xffe8c5,2.15);sun.position.set(-5,10,7);const fill=new THREE.DirectionalLight(0xcfe4ff,.75);fill.position.set(4,3,-3);scene.add(hemi,sun,fill);const atmosphere=createSceneWeather(THREE,scene,{lights:{hemi,key:sun,fill}});
  const mat=(color,roughness=.86)=>new THREE.MeshStandardMaterial({color,roughness});
  const grass=mat(0x78aa72),grass2=mat(0x639e70),sand=mat(0xddc9a2),wood=mat(0xa5784e),bark=mat(0x795b47),leaf=mat(0x447c56),leaf2=mat(0x72a86d),rock=mat(0x859b92),water=mat(0x63adbf,.34),bank=mat(0xd9d3a8),black=mat(0x4d6665);
  const box=new THREE.BoxGeometry(1,1,1),sphere=new THREE.SphereGeometry(1,14,10),cyl=new THREE.CylinderGeometry(1,1,1,16),poly=new THREE.IcosahedronGeometry(1,1),circle=new THREE.CircleGeometry(1,48);
@@ -58,15 +59,15 @@ export function createExplorePark(THREE){
   camera.position.set(p.x,Math.max(.50,p.y),p.z);camera.lookAt(target);
   shadow.position.x=state.x;shadow.position.z=state.z;
  }
- return {scene,camera,follow};
+ return {scene,camera,follow,atmosphere};
 }
 // Same physics in a lightweight top-down map for devices that can't render WebGL.
-export function paintExploreMap(canvas,state,orbit=newOrbit()){
+export function paintExploreMap(canvas,state,orbit=newOrbit(),environment={}){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const ratio=Math.min(globalThis.devicePixelRatio||1,1.8),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}
  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#679b74';ctx.fillRect(0,0,w,h);
- const size=Math.max(1,Math.min(w-28,h-28,640))*Math.min(1.5,Math.max(.75,orbit.zoom))/Math.max(1,Math.abs(Math.sin(orbit.yaw))+Math.abs(Math.cos(orbit.yaw))),unit=size/(PARK_BOUNDS*2+2),cx=w/2,cy=h/2;
+ const size=Math.max(1,Math.min(w-28,h-(w<760?210:28),640))*Math.min(1.5,Math.max(.75,orbit.zoom))/Math.max(1,Math.abs(Math.sin(orbit.yaw))+Math.abs(Math.cos(orbit.yaw))),unit=size/(PARK_BOUNDS*2+2),cx=w/2,cy=h/2;
  ctx.save();ctx.translate(cx,cy);ctx.rotate(orbit.yaw);ctx.translate(-cx,-cy);
  const x=v=>cx+v*unit,z=v=>cy+v*unit;
  ctx.fillStyle='#8bbc81';ctx.fillRect(cx-size/2,cy-size/2,size,size);
@@ -76,4 +77,7 @@ export function paintExploreMap(canvas,state,orbit=newOrbit()){
  for(const o of PARK_OBSTACLES){if(o.kind==='pond'){dot(o.x,o.z,o.r+.16,'#d9cfa0');dot(o.x,o.z,o.r,'#65b7cb')}else if(o.kind==='tree'){dot(o.x,o.z,.82,'#356e52');dot(o.x-.2,o.z-.17,.5,'#599575')}else if(o.kind==='bench'){ctx.fillStyle='#946945';ctx.fillRect(x(o.x-.82),z(o.z-.23),1.64*unit,.46*unit)}else dot(o.x,o.z,o.r*.66,'#8b9992')}
  dot(state.x,state.z,.48,'#203d46');dot(state.x,state.z,.31,'#f4d899');
  ctx.beginPath();ctx.moveTo(x(state.x),z(state.z));ctx.lineTo(x(state.x+Math.sin(state.yaw)*.64),z(state.z+Math.cos(state.yaw)*.64));ctx.strokeStyle='#fff5d9';ctx.lineWidth=3;ctx.stroke();ctx.restore();
+ const tint=environment.phase==='night'?'rgba(23,40,85,.42)':environment.weather==='storm'?'rgba(50,65,80,.25)':environment.weather==='fog'?'rgba(205,221,223,.28)':environment.phase==='dawn'||environment.phase==='dusk'?'rgba(202,117,70,.19)':environment.weather==='rain'||environment.weather==='cloudy'?'rgba(60,77,91,.14)':null;
+ if(tint){ctx.fillStyle=tint;ctx.fillRect(0,0,w,h)}
+
 }

@@ -53,3 +53,10 @@ export function frameDistance(bounds,target,orbit,tanHalfFov,aspect,margin=.83){
  }
  return distance;
 }
+
+// With a full-stage canvas, keep the subject in the visible portion above
+// the mobile customization sheet without cutting out the actual landscape.
+export function sceneViewport(width,height,visibleHeight=height){
+ const w=Math.max(1,width),h=Math.max(1,height),visible=Math.max(h*.25,Math.min(h,visibleHeight));
+ return {width:w,height:h,fraction:visible/h,aspect:w/visible,offsetY:(h-visible)/2};
+}

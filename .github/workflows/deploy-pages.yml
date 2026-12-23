@@ -30,7 +30,7 @@ jobs:
         run: |
           mkdir -p _site/src/assets _site/modelagem
           cp index.html _site/
-          cp src/{social-app,avatar-account,avatar-controls,avatar-config,cloud-auth,cloud-config,cloud-store,entry-session,environment,explore-input,explore-motion,explore-park,orbit-camera,face-customization,idle-motion,look-snapshot,progression,recommendations,storage,studio-accessories,studio-catalog,studio-config,studio-lower,studio-tops,studio-walk-rig,stylized-avatar,vesti-avatar,vesti-world,world-state,wardrobe-3d}.js src/social.css _site/src/
+          cp src/{social-app,avatar-account,avatar-controls,avatar-config,cloud-auth,cloud-config,cloud-store,entry-session,environment,explore-input,explore-motion,explore-park,orbit-camera,scene-weather,face-customization,idle-motion,look-snapshot,progression,recommendations,storage,studio-accessories,studio-catalog,studio-config,studio-lower,studio-tops,studio-walk-rig,stylized-avatar,vesti-avatar,vesti-world,world-state,wardrobe-3d}.js src/social.css _site/src/
           cp src/assets/vesti-landscape-*.webp _site/src/assets/
           cp modelagem/vesti_studio*.webp _site/modelagem/
       - name: Upload static site
