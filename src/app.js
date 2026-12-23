@@ -10,8 +10,8 @@ import {createStylizedAvatar,createStylizedFaceMotion,releaseStylizedAvatar,appl
 import {prepareFace} from './face-geometry.js?v=15';
 import {prepareFaceDetail,setFaceDetail,releaseFaceDetail} from './face-detail.js?v=15';
 import {faceSliderGroups,eyeColors,defaultFace,sanitizeFace,compactFace,applyFaceCustomization} from './face-customization.js?v=15';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=33';
-import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=33';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=34';
+import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=34';
 import {optionsForCategory,representationFor,representationLabel,resolveWardrobeOutfit} from './wardrobe-3d.js?v=29';
 import {createLookAppearance,verifiedAppearance,appearanceStatus} from './look-snapshot.js?v=29';
 import * as THREE from 'three';

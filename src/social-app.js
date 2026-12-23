@@ -1,17 +1,17 @@
-import {LAND_IDS,LAND_UPGRADES,landLevel,LAND_MAX_LEVEL,greenPlot,fieldPlot,garageStage,garageSize,landPreviewWorld,estateRoofHeight,houseHeight,nextLandUpgrade,purchaseLandUpgrade,homeWalker,stepHomeWalker,paintHomeMap,canStandHome} from './home-land.js?v=33';
+import {LAND_IDS,LAND_UPGRADES,landLevel,LAND_MAX_LEVEL,greenPlot,fieldPlot,garageStage,garageSize,landPreviewWorld,estateRoofHeight,houseHeight,nextLandUpgrade,purchaseLandUpgrade,homeWalker,stepHomeWalker,paintHomeMap,canStandHome} from './home-land.js?v=34';
 import {PREMIUM_PRODUCTS,hasPremium,restrictPremium,dressPremium,formatBRL,normalizePremiumInventory} from './premium-products.js?v=29';
 import {animatePremium} from './studio-expansion.js?v=29';
 import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=29';
 import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=29';
 import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=29';
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
-import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=33';
+import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=34';
 import {verifiedAppearance} from './look-snapshot.js?v=29';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=33';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=34';
 import {environmentFor,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=32';
-import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=33';
-import {normalizeWorld,PET_COATS,PET_BREEDS,hasDog,availableBreeds,selectPetBreed} from './world-state.js?v=33';
+import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=34';
+import {normalizeWorld,PET_COATS,PET_BREEDS,hasDog,availableBreeds,selectPetBreed} from './world-state.js?v=34';
 import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,awardMission,buyItem,toggleItem,levelInfo,achievements,SHOP,RARITIES,itemRequirements,canBuyItem,equippedEffect,BOARD_SIZE,CRYSTALS} from './progression.js?v=32';
 import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=32';
 import {connectExploreInput} from './explore-input.js?v=32';
@@ -767,7 +767,7 @@ $('weather').onclick=refreshWeather;
 async function initializeViewer(){
  const canvas=$('viewer');let root=null,renderer,scene,camera,gestures,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace,rewardFX,exploreFX,carryProp,fishingProp;
  try{
-  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=29'),import('./vesti-avatar.js?v=29'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=33'),import('./explore-park.js?v=32'),import('./studio-walk-rig.js?v=22')]);
+  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=29'),import('./vesti-avatar.js?v=29'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=34'),import('./explore-park.js?v=32'),import('./studio-walk-rig.js?v=22')]);
   renderer=new THREE.WebGLRenderer({alpha:false,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
   const el=renderer.domElement;el.tabIndex=0;const homeLabel='Arraste para girar a câmera; pinça ou roda para aproximar. Use setas e teclas + e - quando a câmera estiver em foco.';el.setAttribute('aria-label',homeLabel);canvas.replaceChildren(el);
   // One scene and one perspective camera: all objects occlude and move

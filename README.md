@@ -1,4 +1,4 @@
-# Vesti Web — versão 0.31.0
+# Vesti Web — versão 0.31.1
 
 ## Meu terreno: evolução com moedas Vesti
 
@@ -438,3 +438,6 @@ Testes: `npm test`, `python tests/check_vesti.py`; testes SQL PGlite com três i
 - Espaço pet deve ser construído antes do cachorro; nível do jogador (XP) 5 inicia a coleção; 11 raças desbloqueiam progressivamente e podem ser alternadas gratuitamente. Pets já adquiridos na versão anterior permanecem disponíveis.
 - Áreas verdes e jardim desbloqueiam parcelas para construções futuras; árvores ornamentais anteriores reaproveitadas no cenário.
 - Jet ski decorativo no lago 40. **Ideia futura:** minigame aquático exclusivo para quem desbloqueou o jet ski (não implementado nesta versão).
+
+### 0.31.1 — Refinamento visual
+- Garagem de vidro desde a Villa 70; cobertura Horizon detalhada e pelagens de raças refinadas sem obstruir os olhos.

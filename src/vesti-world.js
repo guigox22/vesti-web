@@ -1,6 +1,6 @@
-import {createEstateVisuals} from './estate-visuals.js?v=33';
-import {normalizeLand,garageStage,HOME_POND,pondSize,HOME_TREES,EXTRA_TREES,GARAGE,FIELD_FENCES} from './home-land.js?v=33';
-import {hasDog,normalizeWorld} from './world-state.js?v=33';
+import {createEstateVisuals} from './estate-visuals.js?v=34';
+import {normalizeLand,garageStage,HOME_POND,pondSize,HOME_TREES,EXTRA_TREES,GARAGE,FIELD_FENCES} from './home-land.js?v=34';
+import {hasDog,normalizeWorld} from './world-state.js?v=34';
 // Original little Vesti home and dog built from reusable geometry.
 // House, ground and pet are fixed objects in one world; the camera orbits them.
 export function createVestiWorld(THREE,scene){
@@ -144,8 +144,14 @@ export function createVestiWorld(THREE,scene){
   ell(head,earFur,s*.081,.094,.110,.036,.012,.015);
  }
  // Distinct coats, head shapes, ears, snouts, paws and body proportions.
- for(let i=0;i<12;i++){const a=i*2.399;fluff.push(ell(head,i%3?fur:lightFur,Math.cos(a)*.127,.035+(i%3-.7)*.095,Math.sin(a)*.105,.067,.077,.068))}
- for(let i=0;i<12;i++){const a=i*2.399;spots.push(ell(torso,earFur,Math.cos(a)*.131,Math.sin(a)*.138,-.16+i/11*.32,.033,.038,.052))}
+ // Fluffy breeds have brow and ear-side fur deliberately behind the eyes.
+ for(let i=0;i<12;i++){const side=i%2?1:-1,top=i<6;
+  const x=top?(i-2.5)*.043:side*.138,y=top?.146+Math.sin(i*.6)*.014:-.045+Math.floor((i-6)/2)*.072,z=top?-.015: -.036;
+  fluff.push(ell(head,i%3?fur:lightFur,x,y,z,.055,.063,.056))
+ }
+ for(let i=0;i<12;i++){const a=i*2.399,z=-.17+i/11*.34,r=Math.sqrt(1-(z/.229)**2);
+  const spot=ell(torso,earFur,Math.cos(a)*.136*r,Math.sin(a)*.145*r,z,.008,.032,.042);spot.rotation.z=a;spots.push(spot)
+ }
  const tail=group(torso,0,.05,-.17);const tuft=ell(tail,fur,0,.084,-.056,.049,.116,.048);tuft.rotation.x=-.52;
  ell(tail,lightFur,0,.158,-.096,.045,.055,.048);
  // The cabin sits on a solid dry plot. The water is physically separate.
@@ -254,7 +260,7 @@ export function createVestiWorld(THREE,scene){
    pug:[.86,.88,1.16,.53,.65,0,0,[0xcda878,0x49382e,0x543e35]],
    corgi:[1.12,.77,1.02,1.02,1.08,1,0,[0xd79c51,0xffedd9,0xc5955f]],
    husky:[1.25,1.22,.96,1.21,1.12,1,0,[0x626d79,0xf2f5f7,0x4c5661]],
-   golden:[1.25,1.15,.94,1.22,1.32,0,1,[0xc9994e,0xe9cd88,0xb78038]],
+   golden:[1.25,1.15,.94,1.22,1.32,0,0,[0xc9994e,0xe9cd88,0xb78038]],
    dalmatian:[1.15,1.30,.89,1.26,.90,0,0,[0xf5f3e9,0xffffff,0x26262b]],
    shepherd:[1.26,1.30,.91,1.38,.98,1,0,[0xb18145,0x594132,0x514132]],
    poodle:[.92,1.22,1.05,.91,.83,0,2,[0xede0cb,0xfff1df,0xcbb8a0]],
@@ -266,7 +272,7 @@ export function createVestiWorld(THREE,scene){
   nose.position.z=.169+(snout-1)*.08;mouth.position.z=.16+(snout-1)*.08;
   bodyFur.scale.set(.136*(breed==='pug'?1.19:1),.145,.229);
   ears.forEach(e=>e.scale.setScalar(earSize));flops.forEach(e=>e.visible=!point);points.forEach(e=>e.visible=Boolean(point));
-  fluff.forEach((o,i)=>{o.visible=coat===2||coat===1&&i%2===0;o.scale.setScalar(coat===2?.086:.066)});spots.forEach(o=>o.visible=breed==='dalmatian');
+  fluff.forEach((o,i)=>{o.visible=coat===2||coat===1&&i%2===0;o.scale.setScalar(coat===2?.066:.056)});spots.forEach(o=>o.visible=breed==='dalmatian');
   tail.scale.setScalar(breed==='pug'?.56:breed==='corgi'?.58:breed==='samoyed'?1.48:1);
   const colors=breedColors||coats[value.petCoat]||coats.sable;[fur,lightFur,earFur].forEach((m,i)=>m.color.set(colors[i]));
  }

@@ -110,7 +110,7 @@ export function pondSize(land){const n=normalizeLand(land).pond;return {rx:HOME_
 export const HOME_TREES=Object.freeze([[-4,-2.9,2.8],[10.45,-5.15,3.1],[11.15,1.0,2.6],[-10.75,3.2,3.0],[-9.5,-1,3.5],[9.8,-10,4.1],[-10.2,-9,3.6],[0,-10.5,3.4],[11.2,7.7,3.4],[-8,8,3.1]].map(Object.freeze));
 export const EXTRA_TREES=Object.freeze([[-3.0,1.7,2.1],[-1.3,-7.3,2.7]].map(Object.freeze));
 export const GARAGE=Object.freeze({x:7.06,z:-3.20,w:2.85,d:3.25});
-export function garageStage(land){return Math.max(Math.max(0,Math.min(10,Number.isInteger(land?.garage)?land.garage:0)),[0,0,0,0,0,2,3,5,6,8,10][land?.house]||0)}
+export function garageStage(land){return Math.max(Math.max(0,Math.min(10,Number.isInteger(land?.garage)?land.garage:0)),[0,0,0,0,0,2,3,6,7,8,10][land?.house]||0)}
 // Buildable parcels expand cumulatively, preserving a clear central construction area.
 export function greenPlot(stage){return {x:-6.8,z:4.4,rx:1.55+stage*.36,rz:1.30+stage*.24}}
 export function fieldPlot(stage){return {x:8.0,z:5.1,rx:1.35+stage*.215,rz:1.05+stage*.17}}

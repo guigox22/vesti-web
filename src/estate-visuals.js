@@ -1,6 +1,6 @@
 // Higher land milestones, original stylized architecture. The unlocked design is
 // generated on demand; unchanged stages do not rebuild on each account sync.
-import {houseSize,garageSize,garageStage,HOME_POND,pondSize,jetSkiPosition,greenPlot,fieldPlot} from './home-land.js?v=33';
+import {houseSize,garageSize,garageStage,HOME_POND,pondSize,jetSkiPosition,greenPlot,fieldPlot} from './home-land.js?v=34';
 
 export function createEstateVisuals(THREE,{garden,indoor,rearWall,mainTree,pet,head,torso,group,shape,box,ell,tube,material}){
  const stone=material(0xe2d3b8,.72),white=material(0xf5edda,.65),sand=material(0xc0a984,.8),wood=material(0x9a6445,.74),woodDark=material(0x694b36),slate=material(0x314b5b,.53),charcoal=material(0x233943,.52),bronze=material(0xb78a4b,.42),gold=material(0xe3ba65,.35),glass=material(0x6aaebe,.28),glassDark=material(0x38667b,.26),reflection=material(0xb4dce7,.35),cream=material(0xffedca),soil=material(0x725443),leaf=material(0x36835e),sage=material(0x79a96a),rose=material(0xe68ca7),violet=material(0xaa8ad5),blue=material(0x85c7d9),red=material(0xcc6468),water=material(0x4db8cf,.24);
@@ -146,7 +146,12 @@ export function createEstateVisuals(THREE,{garden,indoor,rearWall,mainTree,pet,h
    if(n>=9){ // Rooftop terrace with floating pergola and transparent rails.
     for(const x of [-w*.29,w*.29])for(const z of [-d*.26,d*.20])box(p,charcoal,x,base+.28,z,.075,.55,.075);
     for(let i=0;i<8;i++)box(p,n===10?wood:charcoal,-w*.30+i*w*.60/7,base+.56,-.10,.060,.065,d*.58);
-    if(n===10){box(p,glass,0,base+.62,-.10,w*.65,.065,d*.64);box(p,ice,0,base+.54,d*.19,w*.63,.035,.06)}
+    if(n===10){
+     box(p,glass,0,base+.62,-.10,w*.65,.065,d*.64);
+     for(let i=0;i<5;i++)box(p,charcoal,-w*.32+i*w*.16,base+.67,-.10,.044,.045,d*.65);
+     box(p,ice,0,base+.54,d*.19,w*.63,.035,.06);
+     for(const x of [-w*.22,w*.22]){box(p,glass,x,base+.20,d*.29,w*.39,.38,.05);box(p,charcoal,x,base+.40,d*.29,w*.39,.042,.063);planter(group(p,x,base,d*.16),0,0,.18,cream)}
+    }
    }
   }
   if(n>=5){const g=garageSize(garageStage({house:n})),right=3.25+w/2,garageLeft=g.x-g.w/2,gap=Math.max(.12,garageLeft-right);

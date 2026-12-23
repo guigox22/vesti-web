@@ -101,7 +101,7 @@ const watchdog = setTimeout(() => {
  if (status.textContent === 'Verificando a sessão…') showStartupError('O Vesti está demorando para iniciar. Verifique a conexão ou tente novamente.');
 }, 30000);
 try {
- await import('./src/social-app.js?v=33');
+ await import('./src/social-app.js?v=34');
 } catch (error) {
  console.error('Vesti: falha na inicialização', error);
  showStartupError('Não foi possível carregar o Vesti. Tente novamente. Seus dados salvos não foram apagados.');
