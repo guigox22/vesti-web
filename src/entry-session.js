@@ -3,7 +3,7 @@
 export const GOOGLE_CLIENT_ID='258757702973-m4m6iq6odrcjh70ou04qbsnmpksqlvsb.apps.googleusercontent.com';
 export const GUEST_SESSION_KEY='vesti-entry-guest-v1';
 export function entryMode(cloud,guestChoice=false){
- if(cloud?.configured&&cloud.user?.id&&cloud.store)return 'cloud';
+ if(cloud?.configured&&cloud.user?.id&&cloud.store&&!cloud.store.readOnly)return 'cloud';
  if(cloud?.store||cloud?.error)return 'blocked';
  return guestChoice?'guest':'login';
 }

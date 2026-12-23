@@ -22,6 +22,7 @@ test('invalid sessions are blocked and may not expose visitor or cloud state',()
  assert.equal(entryMode(blocked),'blocked');
  assert.equal(entryMode(blocked,true),'blocked');
  assert.equal(entryMode({...blocked,store:null},true),'blocked');
+ assert.equal(entryMode({...blocked,user:{id:'verified-id'}},true),'blocked');
 });
 const now=Date.UTC(2026,11,22);
 const claims={iss:'https://accounts.google.com',aud:GOOGLE_CLIENT_ID,sub:'example',name:'Teste',exp:now/1000+60};

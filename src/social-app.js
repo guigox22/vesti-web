@@ -4,35 +4,50 @@ import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
 import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=16';
 import {verifiedAppearance} from './look-snapshot.js?v=16';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=16';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=18';
 import {environmentFor,sceneLighting,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
-import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=17';
+import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=18';
+import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=18';
 
 const $=id=>document.getElementById(id), app=$('app'),stage=$('stage'), panel=$('panel'),content=$('panel-content');
-const models={vesti_studio:'Masculino',vesti_studio_female:'Feminino'};
+const models=STUDIO_MODELS;
 const guest=await openVestiStore(),cloud=await initializeCloud(),store=cloud.store||guest;
 let entered=false,googleProfile=null,googleLoad=null;
 const guestChoice=()=>{try{return sessionStorage.getItem(GUEST_SESSION_KEY)==='yes'}catch{return false}};
 function rememberGuest(value){try{if(value)sessionStorage.setItem(GUEST_SESSION_KEY,'yes');else sessionStorage.removeItem(GUEST_SESSION_KEY)}catch{}}
-const saved=store.state.avatarSettings||{};
-let preset=saved.preset==='vesti_studio_female'||saved.preset==='vesti_female'?'vesti_studio_female':'vesti_studio';
-let customizations={...saved.customizations,...Object.fromEntries(Object.keys(models).map(id=>[id,sanitizeCustomization(id,saved.customizations?.[id])]))};
-const neutralBody=()=>({shape:'0',height:'100',animation:'idle'});
-const bodyByPreset={...saved.bodyByPreset};
-for(const id of Object.keys(models))if(!bodyByPreset[id])bodyByPreset[id]=saved.preset===id?{shape:saved.shape||'0',height:saved.height||'100',animation:saved.animation||'idle'}:neutralBody();
-let page='home',tab='appearance',focused=false,paused=false,busy=false,dirty=false,editRevision=0,sessionLocked=false,viewer=null,weather=null,environment=environmentFor(null);
+let {preset,customizations,bodyByPreset}=loadAvatarWorkspace(store.state);
+let page='home',tab='appearance',focused=false,paused=false,busy=false,leaving=false,sessionLocked=false,viewer=null,weather=null,environment=environmentFor(null);
+let writeTail=Promise.resolve(),writes=0;
 const config=()=>customizations[preset],body=()=>bodyByPreset[preset];
-const settings=()=>({...store.state.avatarSettings,preset,...body(),customizations,bodyByPreset,outfitColors:{}});
+const settings=()=>serializeAvatarWorkspace(store.state,{preset,customizations,bodyByPreset});
+// Serialize avatar autosaves, style edits and first-account imports into one
+// write stream. Each transaction starts from the last confirmed store state.
+function queueWrite(transform){
+ if(!entered||sessionLocked||store.readOnly)return Promise.reject(Error(store.message||'Sessão indisponível.'));
+ writes++;
+ const work=writeTail.then(()=>{if(sessionLocked||store.readOnly)throw Error('Sessão encerrada ou indisponível.');return store.save(transform(store.state))});
+ writeTail=work.catch(()=>{});return work.finally(()=>{writes--})
+}
+const autosave=createAvatarAutosave({read:settings,write:value=>queueWrite(s=>withAvatarSettings(s,value)),onStatus:updateSaveUI});
+function updateSaveUI(){
+ const status=$('avatar-save-status'),state=store.readOnly?'error':autosave.status;
+ if(state==='closed')return;
+ const label=state==='pending'?'Alterações pendentes…':state==='saving'?'Salvando personagem…':state==='error'?'Não foi possível salvar · tente novamente':state==='blocked'?'Dados alterados em outro dispositivo · recarregue':hasSavedStudio(store.state)?(cloud.user?'Salvo na sua conta Google':'Salvo neste dispositivo'):'Ainda não salvo';
+ status.textContent=store.readOnly?'Salvamento indisponível':label;status.dataset.state=state;
+ if(autosave.error)status.title=autosave.error.message;else status.removeAttribute('title');
+ const save=$('save-character');if(save){save.textContent=state==='saving'?'Salvando…':state==='error'?'Tentar salvar':state==='blocked'?'Recarregar para sincronizar':'Salvar personagem'+(autosave.dirty?' •':'');save.disabled=store.readOnly||state==='saving'||leaving;save.onclick=state==='blocked'?reloadAccount:saveCharacter}
+ for(const id of ['account-save-status','studio-save-status']){const indicator=$(id);if(indicator){indicator.textContent=status.textContent;indicator.dataset.state=state}}
+}
 const appearance=()=>({preset,...body(),manual:sanitizeCustomization(preset,config())});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),4400)}
 function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 function button(label,action,cls='',active){const b=node('button',cls,label);b.type='button';b.onclick=action;if(active!==undefined){b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}return b}
 function heading(parent,label,description){const div=node('div','empty');div.append(node('h3','',label));if(description)div.append(node('p','',description));parent.append(div);return div}
-function setDirty(){dirty=true;editRevision++;apply();const save=$('save-character');if(save)save.textContent='Salvar personagem •'}
+function setDirty(){autosave.mark();apply()}
 function apply(){viewer?.apply(config(),body());$('avatar-title').textContent='Vesti Studio · '+models[preset]}
-function changeModel(id){if(preset===id)return;preset=id;dirty=true;editRevision++;focused=false;$('face-focus').textContent='Ver rosto';viewer?.select(id);apply();renderPanel()}
+function changeModel(id){if(preset===id)return;preset=id;autosave.mark();focused=false;$('face-focus').textContent='Ver rosto';viewer?.select(id);apply();renderPanel()}
 function navigate(next){
  if(!entered)return;
  if(!['home','studio','styles','friends','account'].includes(next))next='home';page=next;app.dataset.page=page;panel.hidden=page==='home';
@@ -86,18 +101,23 @@ function renderStudio(){
  const modelSwitch=node('div','model-switch');for(const [id,label] of Object.entries(models))modelSwitch.append(button(label,()=>changeModel(id),'',preset===id));content.append(modelSwitch);
  const tabs=node('div','tabs');for(const [id,label] of Object.entries({appearance:'Aparência',clothes:'Roupas',shoes:'Calçados',accessories:'Acessórios'}))tabs.append(button(label,()=>{tab=id;renderPanel()},'',tab===id));content.append(tabs);
  if(tab==='appearance')renderAppearance(content);else if(tab==='clothes'){optionsSection(content,'top','Parte de cima');optionsSection(content,'bottom','Parte de baixo')}else if(tab==='shoes'){optionsSection(content,'footwear','Calçados');optionsSection(content,'socks','Meias')}else renderAccessories(content);
- const actions=node('div','actions'),save=button(dirty?'Salvar personagem •':'Salvar personagem',saveCharacter,'primary');save.id='save-character';save.disabled=busy||store.readOnly;actions.append(save,button('Salvar estilo',()=>{$('style-name').value='';$('style-dialog').showModal()}));content.append(actions);
+ const actions=node('div','actions'),save=button('Salvar personagem',saveCharacter,'primary');save.id='save-character';actions.append(save,button('Salvar estilo',()=>{$('style-name').value='';$('style-dialog').showModal()}));content.append(actions);const indicator=node('p','note');indicator.id='studio-save-status';indicator.setAttribute('role','status');indicator.setAttribute('aria-live','polite');content.append(indicator);updateSaveUI();
  if(store.readOnly)content.append(node('p','note',store.message))
 }
-async function persist(fn,success){if(!entered||sessionLocked||busy||store.readOnly){toast(store.message||'Aguarde ou recarregue antes de salvar.');return false}busy=true;try{await store.save(fn(store.state));toast(success);return true}catch(e){toast(e.message||'Não foi possível confirmar o salvamento.');return false}finally{busy=false}}
-async function saveCharacter(){const revision=editRevision,value=structuredClone(settings());if(await persist(s=>withAvatarSettings(s,value),cloud.user?'Personagem salvo na sua conta.':'Personagem salvo neste dispositivo.')){dirty=revision!==editRevision;if(page==='studio')renderPanel(true)}}
+async function persist(fn,success){if(!entered||sessionLocked||busy||leaving||store.readOnly){toast(store.message||'Aguarde ou recarregue antes de salvar.');return false}busy=true;try{await queueWrite(fn);toast(success);return true}catch(e){toast(e.message||'Não foi possível confirmar o salvamento.');return false}finally{busy=false;updateSaveUI()}}
+async function saveCharacter(){
+ if(!entered||sessionLocked||leaving||store.readOnly)return;
+ if(!autosave.dirty&&!hasSavedStudio(store.state))autosave.mark();
+ if(await autosave.settle())toast(cloud.user?'Personagem salvo na sua conta Google.':'Personagem salvo neste dispositivo.');
+ else toast(autosave.error?.message||'Não foi possível salvar. Tente novamente.')
+}
 $('cancel-style').onclick=()=>$('style-dialog').close();
 $('style-form').onsubmit=async e=>{e.preventDefault();const name=$('style-name').value.trim(),look=structuredClone(appearance());if(await persist(s=>withCompleteLook(s,[],look,name),'Estilo salvo!')){$('style-dialog').close();navigate('styles')}};
 function renderStyles(){
  const looks=store.state.looks.flatMap(l=>{const a=verifiedAppearance(l);return a&&Object.hasOwn(models,a.preset)&&l.items.length===0?[{l,a}]:[]});
  if(!looks.length){const empty=heading(content,'Crie seu primeiro estilo','Salve combinações completas de roupas, acessórios, rosto e proporções para usar novamente.');empty.append(button('Criar estilo',()=>navigate('studio'),'primary account-button'));return}
  for(const {l,a} of looks){const card=node('article','style-card');card.append(node('h3','',l.name),node('p','note',models[a.preset]+' · '+(studioCatalog.top[a.manual.top]?.label||'')+' · '+(studioCatalog.bottom[a.manual.bottom]?.label||'')));
- const actions=node('div','actions');actions.append(button('Usar estilo',()=>{preset=a.preset;customizations[preset]=sanitizeCustomization(preset,a.manual);bodyByPreset[preset]={shape:String(a.shape),height:String(a.height),animation:a.animation};dirty=true;editRevision++;viewer?.select(preset);apply();navigate('studio')},'primary'),button('Excluir',async()=>{if(confirm('Excluir este estilo salvo?')&&await persist(s=>withoutLook(s,l.id),'Estilo excluído.'))renderPanel()}));card.append(actions);content.append(card)}
+ const actions=node('div','actions');actions.append(button('Usar estilo',()=>{preset=a.preset;customizations[preset]=sanitizeCustomization(preset,a.manual);bodyByPreset[preset]={shape:String(a.shape),height:String(a.height),animation:a.animation};autosave.mark();viewer?.select(preset);apply();navigate('studio')},'primary'),button('Excluir',async()=>{if(confirm('Excluir este estilo salvo?')&&await persist(s=>withoutLook(s,l.id),'Estilo excluído.'))renderPanel()}));card.append(actions);content.append(card)}
 }
 function renderFriends(){heading(content,'Seu mundo social','A próxima etapa do Vesti será conectar pessoas e seus personagens. Amigos, visitas, presentes e chat ainda não estão disponíveis.')}
 function exportBackup(){if(store.readOnly&&cloud.configured){toast('Dados da conta indisponíveis.');return}const blob=new Blob([JSON.stringify({exportVersion:1,source:cloud.user?'conta':'navegador',exportedAt:new Date().toISOString(),state:store.state},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='vesti-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
@@ -105,7 +125,15 @@ function renderAccount(){
  const info=cloud.user?(cloud.user.user_metadata?.full_name||cloud.user.email||'Conta Google'):googleProfile?.name||'Seu dispositivo';
  heading(content,info,cloud.user?'Personagens e estilos vinculados à conta Google.':googleProfile?'Perfil Google nesta sessão. Personagens e estilos são salvos localmente neste navegador.':cloud.configured?'Você está como visitante. Entre com Google para acessar seus personagens na nuvem.':'Você está como visitante. O salvamento local funciona normalmente; a sincronização na nuvem ainda precisa ser configurada.');
  if(cloud.error)content.append(node('p','note',cloud.error));
- if(cloud.user)content.append(button('Sair da conta Google',()=>returnToLogin(true),'account-button'));
+ const characters=node('section','section account-characters');
+ characters.append(node('h3','','Meus personagens'));
+ const modelSwitch=node('div','model-switch');
+ for(const [id,label] of Object.entries(models))modelSwitch.append(button(label,()=>{changeModel(id);navigate('studio')},'',preset===id));
+ characters.append(modelSwitch);const saveStatus=node('p','note');saveStatus.id='account-save-status';characters.append(saveStatus);content.append(characters);updateSaveUI();
+ if(cloud.user){
+  content.append(button('Atualizar dados da conta',reloadAccount,'account-button'));
+  content.append(button('Sair da conta Google',()=>returnToLogin(true),'account-button'));
+ }
  else{
   if(!googleProfile)content.append(button('Entrar com Google',()=>returnToLogin(false),'primary account-button'));
   content.append(button(googleProfile?'Desconectar perfil e sair':'Sair e voltar ao login',()=>returnToLogin(false),'account-button'));
@@ -124,7 +152,7 @@ async function showEntry(){
  const mode=entryMode(cloud,guestChoice());
  if(mode==='cloud'||mode==='guest'){enterApp(mode);return}
  if(mode==='blocked'){
-  entryStatus(cloud.error||'Não foi possível validar a sessão. Tente novamente.',true);
+  entryStatus(cloud.error||cloud.store?.message||'Não foi possível validar a sessão. Tente novamente.',true);
   $('entry-retry').hidden=false;$('entry-retry').onclick=()=>location.reload();
   if(cloud.client){$('entry-signout').hidden=false;$('entry-signout').onclick=async()=>{try{const {error}=await cloud.client.auth.signOut({scope:'local'});if(error)throw error;lockAndReload()}catch{entryStatus('Não foi possível encerrar a sessão. Tente novamente.',true)}}}
   return;
@@ -152,13 +180,37 @@ function enterApp(kind){
  if(kind==='profile'&&!googleProfile)return;
  entered=true;rememberGuest(kind==='guest');
  $('entry').hidden=true;app.inert=false;app.hidden=false;app.focus({preventScroll:true});
- apply();weatherUpdate();refreshWeather();setInterval(weatherUpdate,60000);setInterval(refreshWeather,15*60000);initializeViewer();
+ apply();updateSaveUI();if(kind==='cloud'&&!store.readOnly){if(store.exists===false&&hasLocalStudio(guest.state))showAccountImport();else if(!hasSavedStudio(store.state)){autosave.mark();void autosave.flush()}}weatherUpdate();refreshWeather();setInterval(weatherUpdate,60000);setInterval(refreshWeather,15*60000);initializeViewer();
+}
+function showAccountImport(){
+ const dialog=$('account-import-dialog'),useLocal=$('import-local-character'),startNew=$('new-account-character'),status=$('account-import-status');
+ dialog.addEventListener('cancel',e=>e.preventDefault());
+ useLocal.onclick=async()=>{
+  useLocal.disabled=startNew.disabled=true;status.textContent='Importando personagens…';
+  try{
+   await queueWrite(s=>importLocalStudio(s,guest.state));
+   ({preset,customizations,bodyByPreset}=loadAvatarWorkspace(store.state));
+   viewer?.select(preset);apply();updateSaveUI();dialog.close();toast('Personagens e estilos importados para a conta Google.');
+  }catch(error){status.textContent=error.message||'Não foi possível importar.';useLocal.disabled=startNew.disabled=false}
+ };
+ startNew.onclick=()=>{dialog.close();autosave.mark();void autosave.flush()};
+ dialog.showModal();
+}
+async function reloadAccount(){
+ if(leaving||sessionLocked)return;
+ leaving=true;app.inert=true;updateSaveUI();
+ try{if(!await autosave.settle()&&!confirm('As alterações não foram salvas. Atualizar mesmo assim?'))return;await writeTail;location.reload()}
+ finally{leaving=false;if(!sessionLocked)app.inert=false;updateSaveUI()}
 }
 async function returnToLogin(signOutCloud=false){
- if(sessionLocked||busy)return;
- if(dirty&&!confirm('Sair sem salvar as alterações?'))return;
- if(signOutCloud){try{const {error}=await cloud.client.auth.signOut({scope:'local'});if(error)throw error}catch{toast('Não foi possível sair. Tente novamente.');return}}
- window.google?.accounts?.id?.disableAutoSelect();lockAndReload();
+ if(sessionLocked||leaving)return;
+ leaving=true;app.inert=true;updateSaveUI();
+ try{
+  if(!await autosave.settle()&&!confirm('Não foi possível salvar as alterações. Sair mesmo assim?'))return;
+  await writeTail;
+  if(signOutCloud){const {error}=await cloud.client.auth.signOut({scope:'local'});if(error)throw error}
+  window.google?.accounts?.id?.disableAutoSelect();lockAndReload();
+ }catch{toast('Não foi possível sair. Tente novamente.')}finally{leaving=false;if(!sessionLocked)app.inert=false;updateSaveUI()}
 }
 function renderPanel(keepScroll=false){const top=keepScroll?content.scrollTop:0;content.replaceChildren();if(page==='studio')renderStudio();else if(page==='styles')renderStyles();else if(page==='friends')renderFriends();else if(page==='account')renderAccount();content.scrollTop=top}
 
@@ -191,11 +243,12 @@ async function initializeViewer(){
   const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},lighting(){}};select(preset);$('viewer-hint').textContent='Prévia estática · alterações salvas, mas o 3D está indisponível';for(const id of ['face-focus','reset-view','motion'])$(id).disabled=true
  }
 }
-function lockAndReload(){if(sessionLocked)return;sessionLocked=true;dirty=false;rememberGuest(false);store.close();if(store!==guest)guest.close();document.body.style.visibility='hidden';location.replace(new URL('./',location.href).href)}
+function lockAndReload(){if(sessionLocked)return;sessionLocked=true;autosave.close();rememberGuest(false);store.close();if(store!==guest)guest.close();document.body.style.visibility='hidden';location.replace(new URL('./',location.href).href)}
 if(cloud.configured)cloud.client?.auth.onAuthStateChange((event,session)=>{
  const changed=['SIGNED_IN','TOKEN_REFRESHED','INITIAL_SESSION'].includes(event)&&cloud.user&&session?.user?.id!==cloud.user.id;
  const signedOut=event==='SIGNED_OUT'&&Boolean(cloud.store),signedIn=event==='SIGNED_IN'&&!cloud.user&&!cloud.store&&session?.user?.id;
  if(changed||signedOut||signedIn)lockAndReload()
 });
 showEntry();
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&entered&&!sessionLocked&&autosave.dirty)void autosave.flush()});
+window.addEventListener('beforeunload',e=>{if(!sessionLocked&&(autosave.dirty||writes)){e.preventDefault();e.returnValue=''}});

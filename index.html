@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#142029">
 <title>Vesti — Seu mundo, seu estilo</title>
-<link rel="stylesheet" href="src/social.css?v=17">
+<link rel="stylesheet" href="src/social.css?v=18">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -49,14 +49,20 @@
  </nav>
  <div id="viewer" aria-label="Personagem Vesti Studio em 3D"><div id="loading">Preparando seu personagem…</div></div>
  <div class="viewer-tools"><button class="glass" id="face-focus">Ver rosto</button><button class="glass" id="reset-view" aria-label="Centralizar personagem">↻</button><button class="glass" id="motion" aria-pressed="false">Pausar</button></div>
- <div class="stage-footer"><div><small>SEU PERSONAGEM</small><h1 id="avatar-title">Vesti Studio</h1><p id="viewer-hint">Arraste para girar · gesto de pinça para aproximar</p></div><button class="primary" id="open-studio">Personalizar <span aria-hidden="true">↗</span></button></div>
+ <div class="stage-footer"><div><small>SEU PERSONAGEM</small><h1 id="avatar-title">Vesti Studio</h1><p id="avatar-save-status" class="avatar-save-status" role="status" aria-live="polite"></p><p id="viewer-hint">Arraste para girar · gesto de pinça para aproximar</p></div><button class="primary" id="open-studio">Personalizar <span aria-hidden="true">↗</span></button></div>
 </section>
 <aside id="panel" hidden>
  <div class="panel-top"><div><small id="panel-kicker">VESTI STUDIO</small><h2 id="panel-title">Personalizar</h2></div><button class="icon-button" id="close-panel" aria-label="Fechar painel">×</button></div>
  <div id="panel-content" tabindex="-1"></div>
 </aside>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog id="account-import-dialog" aria-labelledby="account-import-title">
+ <h2 id="account-import-title">Seus personagens na nuvem</h2>
+ <p>Há personagens ou estilos salvos neste navegador. Importe-os para esta conta Google ou comece do zero. A cópia local será preservada.</p>
+ <p id="account-import-status" class="note" role="status" aria-live="polite"></p>
+ <div class="dialog-actions"><button type="button" id="new-account-character">Começar do zero</button><button class="primary" type="button" id="import-local-character">Importar personagens</button></div>
+</dialog>
 <dialog id="style-dialog"><form id="style-form"><h2>Salvar estilo</h2><label>Nome do estilo<input id="style-name" required maxlength="100" placeholder="Ex.: Streetwear"></label><div class="dialog-actions"><button type="button" id="cancel-style">Cancelar</button><button class="primary" type="submit">Salvar</button></div></form></dialog>
 </main>
-<script type="module" src="src/social-app.js?v=17"></script>
+<script type="module" src="src/social-app.js?v=18"></script>
 </body></html>

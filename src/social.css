@@ -49,3 +49,12 @@
 }
 @media(max-height:560px) and (min-width:761px){.entry-card{padding:15px 0}.entry-main{padding:24px}.entry-intro{margin:12px 0 20px}}
 @media(max-width:370px){.entry-main{padding-left:16px;padding-right:16px}.entry-intro{margin-bottom:16px}.entry-card h1{font-size:28px}.entry-header{left:16px}}
+
+/* Confirmed persistence status, separate from the 3D preview. */
+.stage-footer .avatar-save-status{font-size:11px;line-height:1.35;margin:4px 0;color:#d2f2e5;font-weight:650}
+.avatar-save-status[data-state=error],.avatar-save-status[data-state=blocked],#account-save-status[data-state=error],#account-save-status[data-state=blocked],#studio-save-status[data-state=error],#studio-save-status[data-state=blocked]{color:#ffd2b7}
+.avatar-save-status[data-state=pending],.avatar-save-status[data-state=saving]{color:#e2e9e9}
+#account-import-dialog{max-width:min(440px,calc(100vw - 28px))}
+#account-import-dialog p{font-size:13px;line-height:1.6;margin:12px 0}
+#account-import-dialog .dialog-actions{flex-wrap:wrap}
+.account-characters{margin:12px 0}

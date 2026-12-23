@@ -1,3 +1,16 @@
+# Vesti Web — versão 0.18.0
+
+## Personagens vinculados à conta Google
+
+- Alterar cabelo, rosto, corpo, pose, roupas, cores, acessórios ou o personagem ativo agora dispara salvamento automático (750 ms após a última alteração). O botão **Salvar personagem** confirma imediatamente; a tela informa o estado da gravação.
+- **Conta → Meus personagens** permite acessar os dois modelos Studio, cada um com personalização independente. O último modelo utilizado também é persistido. Os estilos completos continuam disponíveis em Estilos.
+- Uma conta autenticada por Google via Supabase retoma os personagens privados depois de reabrir a página ou entrar em outro dispositivo. A UID verificada determina a linha privada no banco. A sessão é persistente, e as políticas RLS/CAS existentes impedem gravações em outra conta e sobrescritas silenciosas por outro dispositivo.
+- Na primeira entrada em uma conta vazia, se houver dados Studio no navegador, o usuário escolhe importar personagens/estilos ou começar do zero. A cópia local nunca é apagada, e roupa/fotos do antigo inventário não são importadas. Uma conta já existente nunca é substituída por dados locais.
+- Alterações são enfileiradas, inclusive junto com edições de estilos. Em caso de conflito ou falha, a interface não apresenta confirmação indevida; permite tentar novamente ou atualizar a conta. Antes de sair, tenta salvar as alterações pendentes. Fechar abruptamente o navegador sem confirmação pode perder as alterações ainda pendentes.
+- **Pendente para uso real em dois dispositivos:** provisionar o Supabase, aplicar a migração SQL e habilitar Google OAuth conforme a seção de ativação da versão 0.8.0 abaixo. A URL e a chave pública seguem vazias até a configuração. Enquanto isso os personagens são salvos automaticamente no navegador, não na conta Google. Não colocar segredos no repositório.
+
+---
+
 # Vesti Web — versão 0.17.0
 
 ## Entrada e sessão
