@@ -1,5 +1,5 @@
 // Original little Vesti home and dog built from reusable geometry.
-// All objects are in the same world and use the same renderer as the avatar.
+// World objects are rendered using a fixed environment camera, separate from the avatar.
 export function createVestiWorld(THREE,scene){
  const material=(color,roughness=.83)=>new THREE.MeshStandardMaterial({color,roughness});
  const unitBox=new THREE.BoxGeometry(1,1,1),sphere=new THREE.SphereGeometry(1,20,14),cylinder=new THREE.CylinderGeometry(1,1,1,24);
@@ -47,6 +47,15 @@ export function createVestiWorld(THREE,scene){
   for(let i=0;i<7;i++){const angle=i*2.39,y=.50+(i%4)*.16;const leaf=ell(p,green,Math.cos(angle)*.16,y,Math.sin(angle)*.16,.085,.21,.065);leaf.rotation.z=(i%2?1:-1)*.50;leaf.rotation.y=angle}
  }
  plant(roomBack,-2.85,-2.4);
+ // Earned décor: a complete crystal planter, not a cosmetic flag only.
+ const rewardPlant=group(roomBack,1.05,0,-1.95);rewardPlant.visible=false;
+ const crystalMat=material(0x79d9ca,.28);crystalMat.emissive?.set(0x235e52);
+ const gold=material(0xd1aa68,.42);
+ tube(rewardPlant,gold,0,.09,0,.15,.18);
+ tube(rewardPlant,dark,0,.184,0,.145,.018);
+ for(let i=0;i<5;i++){
+  const angle=i*2.4;const crystal=shape(rewardPlant,new THREE.OctahedronGeometry(1),crystalMat,Math.cos(angle)*.075,.29+(i%3)*.055,Math.sin(angle)*.075,.065,.17+(i%3)*.025,.065);crystal.rotation.z=Math.sin(angle)*.25;
+ }
  // A small picture and shelf.
  box(roomBack,oak,-2.05,1.93,-3.07,.75,.75,.10);box(roomBack,trim,-2.05,1.93,-3.005,.65,.65,.03);
  ell(roomBack,green,-2.05,1.98,-2.975,.25,.19,.015);ell(roomBack,cushion,-1.94,2.10,-2.958,.075,.075,.015);
@@ -63,7 +72,7 @@ export function createVestiWorld(THREE,scene){
  box(outdoor,plank,-.55,.045,1.02,.86,.09,.32);plant(outdoor,1.25,.75);
  // Small original puppy: expressive face, floppy ears, four limbs and
  // articulated wagging tail. No separate asset downloads or skeletons.
- const pet=group(scene,.58,0,.13);pet.rotation.y=-.20;
+ const pet=group(scene,.82,0,.08);pet.rotation.y=-.20;
  const fur=material(0xbc8758),lightFur=material(0xf3dfbf),earFur=material(0x79533e),noseMat=material(0x28282b,.4),eyeMat=material(0x17181c,.28),white=material(0xffffff),collar=material(0x60a39a),tag=material(0xf2c465,.4);
  const shadow=shape(pet,new THREE.CircleGeometry(.25,32),new THREE.MeshBasicMaterial({color:0x1e2b27,transparent:true,opacity:.18,depthWrite:false}),0,.006,0,1,1,.74);shadow.rotation.x=-Math.PI/2;
  const dog=group(pet),torso=group(dog,0,.265,-.035);
@@ -87,10 +96,14 @@ export function createVestiWorld(THREE,scene){
  }
  const tail=group(torso,0,.05,-.17);const tuft=ell(tail,fur,0,.084,-.056,.049,.116,.048);tuft.rotation.x=-.52;
  ell(tail,lightFur,0,.158,-.096,.045,.055,.048);
- let cfg,elapsed=0,joy=-1;
+ let elapsed=0,joy=-1;
  const coats={sable:[0xbc8758,0xf3dfbf,0x79533e],cream:[0xe2c69a,0xfff0d5,0xc2a275],charcoal:[0x595d60,0xd6d7d7,0x33383c]};
  function apply(value){
-  cfg=value;pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';outdoor.visible=!indoor.visible;
+  pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';outdoor.visible=!indoor.visible;
+  const equipped=value.progress?.equipped||[];
+  rewardPlant.visible=equipped.includes('crystalPlant');
+  rug.color.set(equipped.includes('sunsetRug')?0xc97d50:0xc8d7c8);
+  line.color.set(equipped.includes('sunsetRug')?0xf3ce89:0x9cafad);
   const colors=coats[value.petCoat]||coats.sable;[fur,lightFur,earFur].forEach((m,i)=>m.color.set(colors[i]));
  }
  function update(dt){
@@ -104,5 +117,5 @@ export function createVestiWorld(THREE,scene){
   paws.forEach((leg,i)=>leg.rotation.x=.09*happy*Math.sin(elapsed*8+i*Math.PI/2));
   mouth.scale.y=.012+.009*happy;
  }
- return {apply,update,interact(){if(joy<0)joy=0;return true},setFocused(focused){pet.visible=!focused},setCamera(camera){/* Keep the rear wall and cabin from obscuring the avatar when orbiting. */indoor.visible=cfg?.place==='indoor';roomBack.visible=camera.position.z>-2.65;outdoor.visible=cfg?.place==='outdoor'&&camera.position.z>-2.5;}};
+ return {apply,update,interact(){if(joy<0)joy=0;return true}};
 }

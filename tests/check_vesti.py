@@ -54,7 +54,7 @@ class Collector(HTMLParser):
 html=(ROOT/'index.html').read_text(encoding='utf8')
 parser=Collector();parser.feed(html)
 assert not [k for k,v in Counter(parser.ids).items() if v>1]
-assert parser.navs==['home','studio','styles','friends','account']
+assert parser.navs==['home','studio','styles','games','friends','account']
 assert {'stage','scene-nav','stage-footer','entry-shell','entry-card'} <= parser.classes
 assert {'entry','entry-google','entry-guest','entry-status','entry-retry'} <= set(parser.ids)
 assert re.search(r'<main id="app"[^>]*hidden inert',html)

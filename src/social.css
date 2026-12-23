@@ -79,3 +79,48 @@
  #viewer{inset:100px 4px 155px}
  #app:not([data-page=home]) #viewer{inset:100px 4px 50dvh}
 }
+
+
+/* Crystal Trail — a real, turn-based collection game that also works without WebGL. */
+.game-wallet{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;background:linear-gradient(115deg,#22403e,#1c3039);border:1px solid #9ce7c73a;padding:12px;border-radius:14px;margin-bottom:14px}
+.game-label{display:block;color:#b3d6cd;font-size:10px;font-weight:700;letter-spacing:.6px}
+.game-level strong,.game-coins strong{display:block;font-size:22px;line-height:1.25;font-weight:750;white-space:nowrap}
+.game-coins strong{color:#f5d58a}.game-coins{text-align:right}
+.game-xp{min-width:0}.game-xp progress{appearance:none;width:100%;height:7px;display:block;margin-top:7px;border:none;border-radius:7px;overflow:hidden;background:#0e282b}.game-xp progress::-webkit-progress-bar{background:#0e282b}.game-xp progress::-webkit-progress-value{background:#a5e6cb}.game-xp progress::-moz-progress-bar{background:#a5e6cb}
+.game-tabs{margin-bottom:12px}
+.trail-header{padding:15px 13px;background:linear-gradient(125deg,#263f37,#243d49);border-radius:14px;border:1px solid #91c9a62c;margin-bottom:12px}
+.trail-art{float:right;font-size:45px;line-height:1;color:#b3e4cf;text-shadow:0 0 18px #79e7c2aa;margin:4px 4px 7px 12px}
+.trail-header h3{margin:0 0 5px;font-size:20px}.trail-header p,.game-intro{font-size:13px;line-height:1.5;color:#bfd0ce;margin:0}
+.game-rules,.game-round-info{display:flex;justify-content:space-between;gap:7px;font-size:12px;align-items:center;margin:12px 0;color:#d8e6de}
+.game-rules span{padding:7px 8px;background:#ffffff09;border-radius:7px}
+.game-round-info strong:last-child{color:#b7f1de}
+.game-primary{width:100%;margin:8px 0 0}
+.game-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:10px;border-radius:15px;background:linear-gradient(150deg,#203a31,#152b31);border:1px solid #77b39b40;max-width:320px;margin:0 auto;outline:none}
+.game-board:focus-visible{outline:2px solid #a5e6cb;outline-offset:3px}
+.game-tile{position:relative;aspect-ratio:1;padding:0;min-width:0;font-size:22px;font-weight:800;border-radius:9px;background:linear-gradient(145deg,#395746,#294739);border:1px solid #8bc8a431;color:#b8d9c0;display:grid;place-items:center;touch-action:manipulation}
+.game-tile:nth-child(3n){background:linear-gradient(145deg,#365e50,#274c43)}
+.game-tile[data-crystal=true]{color:#b2fff1;text-shadow:0 0 10px #5ee9c2;box-shadow:inset 0 0 13px #7ae9c42c}
+.game-tile[data-step=true]{border:1px solid #a5e6cba8;background:#4b715a;cursor:pointer}
+.game-tile[data-step=true]:hover,.game-tile[data-step=true]:focus-visible{background:#56846a}
+.game-tile[data-player=true]{background:#163d4c;border:2px solid #f5d58a;color:#ffdc90;text-shadow:0 0 10px #ffd68491}
+.game-tile:disabled{opacity:1;cursor:default}
+.game-instructions{font-size:12px;color:#c6d7d3;text-align:center;margin:10px 0}
+.game-controls{display:flex;justify-content:center;gap:7px;margin:9px 0}.game-controls button{padding:8px 16px;font-weight:700;font-size:18px;touch-action:manipulation}
+.game-result{display:grid;gap:5px;justify-items:center;text-align:center;padding:14px;border:1px solid #a5e6cb42;border-radius:13px;background:#223e38}
+.result-icon{font-size:30px;color:#f5d58a}.game-result h3,.game-result p{margin:0}.game-result p{font-size:13px;color:#c4d3cf}.game-result strong{color:#f5d58a;font-size:14px}
+.shop-item{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid #ffffff19;background:#ffffff06;border-radius:13px;padding:11px;margin-top:10px}
+.shop-preview{display:grid;place-items:center;aspect-ratio:1;border-radius:10px;font-size:32px;background:linear-gradient(145deg,#405c47,#24453b);color:#a6f2d2}
+.shop-preview[data-item=sunsetRug]{background:linear-gradient(145deg,#a35f3a,#634335);color:#f4d394}
+.shop-preview[data-item=prismPin]{background:linear-gradient(145deg,#234b56,#1f293f);color:#a9f7e4;text-shadow:0 0 12px #75f6e2}
+.shop-detail h3,.game-achievement h3{font-size:14px;margin:3px 0}.shop-detail p,.game-achievement p{font-size:11px;line-height:1.35;color:#b7c8c5;margin:0}.shop-owned{display:block;color:#a5e6cb;font-size:10px;margin-top:5px}.shop-item button{padding:8px 10px;font-size:12px;white-space:nowrap}.shop-item button:disabled{opacity:.5;cursor:default}
+.game-achievement{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid #ffffff19;border-radius:12px;margin:9px 0}.achievement-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#ffffff0a;font-size:20px;color:#9eb1b0}.game-achievement[data-done=true] .achievement-icon{color:#152d26;background:#a5e6cb}.game-save{margin-top:12px}
+#viewer canvas:focus-visible{outline:2px solid #a5e6cb;outline-offset:-3px}
+@media(max-width:760px){
+ #app[data-page=games] #panel{height:calc(100dvh - max(58px,env(safe-area-inset-top)));min-height:0}
+ #app[data-page=games] #viewer,#app[data-page=games] .viewer-tools{visibility:hidden}
+ #app[data-page=games] #panel-content{padding-bottom:max(20px,env(safe-area-inset-bottom))}
+ .scene-nav button{font-size:10px!important;padding:6px 2px!important}
+ .game-board{max-width:285px}.game-tile{font-size:21px}.game-controls button{min-width:48px}
+}
+
+@media(max-width:360px){.game-wallet{gap:7px;padding:9px}.game-label{font-size:9px}.game-coins strong,.game-level strong{font-size:19px}.shop-item{grid-template-columns:44px minmax(0,1fr) auto;gap:7px;padding:8px}.shop-item button{padding:8px}.scene-nav button{font-size:9px!important}}

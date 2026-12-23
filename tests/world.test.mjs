@@ -8,14 +8,14 @@ import {createIdleMotion,greetingAngles,GREETING_DURATION} from '../src/idle-mot
 import {createVestiWorld} from '../src/vesti-world.js';
 
 test('previous accounts get a safe default world; invalid inputs are bounded',()=>{
- assert.deepEqual(loadAvatarWorkspace(emptyState()).world,{place:'outdoor',petName:'Meu pet',petCoat:'sable'});
+ assert.deepEqual(loadAvatarWorkspace(emptyState()).world,normalizeWorld());
  assert.deepEqual(normalizeWorld({place:'bad',petName:' \u0000 ',petCoat:'__proto__'}),normalizeWorld());
  assert.equal(normalizeWorld({petName:'x'.repeat(50)}).petName.length,24);
 });
 test('pet and home are preserved together with both characters in persistence and account import',async()=>{
  const opts={indexedDB:new IDBFactory(),getLegacy:()=>({getItem:()=>null})};
  let store=await openVestiStore(opts);const w=loadAvatarWorkspace(store.state);
- w.world={place:'indoor',petName:'Nino',petCoat:'cream'};w.customizations.vesti_studio.top='puffer';
+ w.world=normalizeWorld({place:'indoor',petName:'Nino',petCoat:'cream',progress:{coins:90,xp:70,owned:['crystalPlant'],equipped:['crystalPlant']}});w.customizations.vesti_studio.top='puffer';
  await store.save(withAvatarSettings(store.state,serializeAvatarWorkspace(store.state,w)));
  store.close();store=await openVestiStore(opts);
  assert.deepEqual(loadAvatarWorkspace(store.state).world,w.world);
@@ -47,12 +47,12 @@ class Obj{constructor(){this.children=[];this.position=new Vec();this.rotation=n
 class Mesh extends Obj{constructor(geometry,material){super();this.geometry=geometry;this.material=material}}
 class Material{constructor(opts){this.color={value:opts.color,set(v){this.value=v}}}}
 class Geo{};class Shape{moveTo(){}lineTo(){}closePath(){}}
-const THREE={Group:Obj,Mesh,MeshStandardMaterial:Material,MeshBasicMaterial:Material,BoxGeometry:Geo,SphereGeometry:Geo,CylinderGeometry:Geo,CircleGeometry:Geo,ExtrudeGeometry:Geo,Shape};
-test('world builds both locations, persistent companion, camera occlusion and happy reaction',()=>{
+const THREE={Group:Obj,Mesh,MeshStandardMaterial:Material,MeshBasicMaterial:Material,BoxGeometry:Geo,SphereGeometry:Geo,CylinderGeometry:Geo,CircleGeometry:Geo,ExtrudeGeometry:Geo,OctahedronGeometry:Geo,Shape};
+test('world builds both locations, fixed companion and happy reaction',()=>{
  const scene=new Obj(),world=createVestiWorld(THREE,scene),[room,cabin,pet]=scene.children;
  world.apply(normalizeWorld());assert.equal(room.visible,false);assert.equal(cabin.visible,true);assert.equal(pet.visible,true);
  world.apply(normalizeWorld({place:'indoor',petCoat:'cream'}));assert.equal(room.visible,true);assert.equal(cabin.visible,false);
- world.setCamera({position:{z:-4}});assert.equal(room.visible,true);
- world.setFocused(true);assert.equal(pet.visible,false);world.setFocused(false);
- const dog=pet.children[1];assert.equal(dog.position.y,0);world.interact();world.update(.05);for(let i=0;i<20;i++)world.update(.05);assert.ok(dog.position.y>0);for(let i=0;i<60;i++)world.update(.05);assert.equal(dog.position.y,0);
+ assert.equal(world.setCamera,undefined);assert.equal(world.setFocused,undefined);
+ const petX=pet.position.x,cabinX=cabin.position.x;assert.equal(pet.visible,true);
+ const dog=pet.children[1];assert.equal(dog.position.y,0);world.interact();world.update(.05);for(let i=0;i<20;i++)world.update(.05);assert.ok(dog.position.y>0);for(let i=0;i<60;i++)world.update(.05);assert.equal(dog.position.y,0);assert.equal(pet.position.x,petX);assert.equal(cabin.position.x,cabinX);
 });

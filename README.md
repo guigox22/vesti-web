@@ -1,3 +1,16 @@
+# Vesti Web — versão 0.21.0
+
+## Trilha dos Cristais, progressão e loja
+
+- O personagem gira sobre o próprio eixo. A casa, o pet e a paisagem têm uma câmera fixa e independente, inclusive ao dar zoom ou abrir a visualização do rosto. O pet preserva as próprias animações, sem reagir à rotação do personagem.
+- Nova aba **Jogos**. Na Trilha dos Cristais, explore uma grade 5×5 com cinco cristais distribuídos aleatoriamente e 18 passos por partida. Toque em uma casa vizinha, use o direcional ou as setas do teclado. Cada cristal rende seis moedas Vesti e dez XP; coletar todos rende mais dez moedas e vinte XP. O jogo também roda sem WebGL.
+- Ganhe níveis a cada 100 XP. A loja inicial oferece um jardim de cristal (45 moedas), um tapete pôr do sol (70 moedas) e um broche Prisma (100 moedas). Quem adquirir poderá ativar e retirar o item sem comprá-lo novamente. Os dois móveis aparecem na sala, e o broche aparece no avatar Studio. Nenhuma personalização previamente gratuita foi bloqueada.
+- Três conquistas iniciais: primeira trilha, 25 cristais, primeiro item. O progresso é armazenado no documento privado da conta Google em `avatarSettings.world.progress` (visitante: armazenamento local), com o mesmo salvamento revisionado para o avatar. Partidas em andamento são locais à sessão; só partidas finalizadas geram recompensas.
+- **Economia experimental:** moedas são virtuais, não valem dinheiro, não são compráveis nem negociáveis e não há premiações financeiras. A lógica de pontos é executada no cliente e não é à prova de fraude. Antes de competição pública, comércio, pagamentos ou itens com valor real, é preciso migrar a economia para operações verificadas pelo servidor, com histórico de transações e prevenção de abuso.
+- Próximas propostas: exploração 3D com o próprio personagem, jardim de cultivo e atividades do pet, missões cooperativas, e ampliação do catálogo de móveis e roupas.
+
+---
+
 # Vesti Web — versão 0.20.0
 
 ## Mundo Vesti: animações, casa e companheiro

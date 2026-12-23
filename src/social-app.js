@@ -2,13 +2,14 @@ import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=1
 import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=16';
 import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=15';
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
-import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=20';
+import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=21';
 import {verifiedAppearance} from './look-snapshot.js?v=16';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=20';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=21';
 import {environmentFor,sceneLighting,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
-import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=20';
-import {normalizeWorld,PET_COATS} from './world-state.js?v=20';
+import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=21';
+import {normalizeWorld,PET_COATS} from './world-state.js?v=21';
+import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,buyItem,toggleItem,levelInfo,achievements,SHOP,BOARD_SIZE,CRYSTALS} from './progression.js?v=21';
 import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=18';
 
 const $=id=>document.getElementById(id), app=$('app'),stage=$('stage'), panel=$('panel'),content=$('panel-content');
@@ -18,6 +19,7 @@ let entered=false,googleProfile=null,googleLoad=null;
 const guestChoice=()=>{try{return sessionStorage.getItem(GUEST_SESSION_KEY)==='yes'}catch{return false}};
 function rememberGuest(value){try{if(value)sessionStorage.setItem(GUEST_SESSION_KEY,'yes');else sessionStorage.removeItem(GUEST_SESSION_KEY)}catch{}}
 let {preset,customizations,bodyByPreset,world}=loadAvatarWorkspace(store.state);
+let round=null,gameTab='play';
 let page='home',tab='appearance',focused=false,paused=false,busy=false,leaving=false,sessionLocked=false,viewer=null,weather=null,environment=environmentFor(null);
 let writeTail=Promise.resolve(),writes=0;
 const config=()=>customizations[preset],body=()=>bodyByPreset[preset];
@@ -38,10 +40,11 @@ function updateSaveUI(){
  status.textContent=store.readOnly?'Salvamento indisponível':label;status.dataset.state=state;
  if(autosave.error)status.title=autosave.error.message;else status.removeAttribute('title');
  const save=$('save-character');if(save){save.textContent=state==='saving'?'Salvando…':state==='error'?'Tentar salvar':state==='blocked'?'Recarregar para sincronizar':'Salvar personagem'+(autosave.dirty?' •':'');save.disabled=store.readOnly||state==='saving'||leaving;save.onclick=state==='blocked'?reloadAccount:saveCharacter}
- for(const id of ['account-save-status','studio-save-status']){const indicator=$(id);if(indicator){indicator.textContent=status.textContent;indicator.dataset.state=state}}
+ if(page==='games'&&state==='blocked')for(const control of content.querySelectorAll('.game-tile,.game-primary,.shop-item button,.game-controls button'))control.disabled=true;
+ for(const id of ['account-save-status','studio-save-status','game-save-status']){const indicator=$(id);if(indicator){indicator.textContent=status.textContent;indicator.dataset.state=state}}
 }
 const appearance=()=>({preset,...body(),manual:sanitizeCustomization(preset,config())});
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)'),compact=matchMedia('(max-width:760px)');
 function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),4400)}
 function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 function button(label,action,cls='',active){const b=node('button',cls,label);b.type='button';b.onclick=action;if(active!==undefined){b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}return b}
@@ -51,16 +54,16 @@ function apply(){viewer?.apply(config(),body());$('avatar-title').textContent='V
 function changeModel(id){if(preset===id)return;preset=id;autosave.mark();focused=false;$('face-focus').textContent='Ver rosto';viewer?.select(id);apply();renderPanel()}
 function navigate(next){
  if(!entered)return;
- if(!['home','studio','styles','friends','account','pet'].includes(next))next='home';page=next;app.dataset.page=page;panel.hidden=page==='home';
+ if(!['home','studio','styles','friends','account','pet','games'].includes(next))next='home';page=next;app.dataset.page=page;panel.hidden=page==='home';
  for(const b of document.querySelectorAll('.scene-nav button')){if(b.dataset.page===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  $('pet-open').setAttribute('aria-pressed',String(page==='pet'));
- if(page!=='home'){const labels={studio:'Personalizar',styles:'Meus estilos',friends:'Amigos',account:'Minha conta',pet:'Meu pet'};$('panel-title').textContent=labels[page];renderPanel()}
+ if(page!=='home'){const labels={studio:'Personalizar',styles:'Meus estilos',friends:'Amigos',account:'Minha conta',pet:'Meu pet',games:'Jogos e loja'};$('panel-title').textContent=labels[page];$('panel-kicker').textContent=page==='games'?'VESTI JOGOS':'VESTI STUDIO';renderPanel()}
  requestAnimationFrame(()=>viewer?.resize());
 }
 for(const b of document.querySelectorAll('.scene-nav button'))b.onclick=()=>navigate(b.dataset.page);
 $('open-studio').onclick=()=>navigate('studio');$('close-panel').onclick=()=>navigate('home');document.querySelector('.brand').onclick=e=>{e.preventDefault();navigate('home')};
 $('face-focus').onclick=()=>{focused=!focused;viewer?.focus(focused);$('face-focus').textContent=focused?'Ver corpo':'Ver rosto';$('face-focus').setAttribute('aria-pressed',String(focused))};
-$('reset-view').onclick=()=>{focused=false;$('face-focus').textContent='Ver rosto';viewer?.focus(false)};
+$('reset-view').onclick=()=>{focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.reset?.()};
 function applyWorld(){
  stage.dataset.place=world.place;
  $('house-label').textContent=world.place==='indoor'?'Sair de casa':'Entrar em casa';
@@ -206,7 +209,7 @@ function showAccountImport(){
   useLocal.disabled=startNew.disabled=true;status.textContent='Importando personagens…';
   try{
    await queueWrite(s=>importLocalStudio(s,guest.state));
-   ({preset,customizations,bodyByPreset,world}=loadAvatarWorkspace(store.state));
+   ({preset,customizations,bodyByPreset,world}=loadAvatarWorkspace(store.state));round=null;
    viewer?.select(preset);apply();applyWorld();updateSaveUI();dialog.close();toast('Personagens e estilos importados para a conta Google.');
   }catch(error){status.textContent=error.message||'Não foi possível importar.';useLocal.disabled=startNew.disabled=false}
  };
@@ -240,7 +243,105 @@ function renderPet(){
  const action=button('Fazer carinho',()=>{if(viewer?.interact?.())toast(world.petName+' ficou feliz!')},'primary account-button');action.id='pet-interact';action.disabled=paused||reduced.matches||!viewer?.interact;content.append(action);
  content.append(node('p','note','O nome e a pelagem ficam salvos com o seu personagem.'));
 }
-function renderPanel(keepScroll=false){const top=keepScroll?content.scrollTop:0;content.replaceChildren();if(page==='studio')renderStudio();else if(page==='styles')renderStyles();else if(page==='friends')renderFriends();else if(page==='account')renderAccount();else if(page==='pet')renderPet();content.scrollTop=top}
+function economyReady(){return entered&&!sessionLocked&&!leaving&&!store.readOnly&&autosave.status!=='blocked'}
+function gameProgress(){return world.progress}
+function saveGameProgress(progress){
+ changeWorld({progress});
+ // The same revision-aware queue used by the avatar serializes rewards and
+ // purchases. A failed write remains pending; never falsely confirm a save.
+ void autosave.settle();
+}
+function gameSummary(parent){
+ const progress=gameProgress(),level=levelInfo(progress),stats=node('div','game-wallet');
+ const levelBox=node('div','game-level');levelBox.append(node('span','game-label','NÍVEL'),node('strong','',String(level.level)));
+ const xp=node('div','game-xp'),bar=node('progress','');bar.max=level.target;bar.value=level.progress;bar.setAttribute('aria-label','Progresso para o próximo nível');xp.append(node('span','game-label',level.progress+' / '+level.target+' XP'),bar);
+ const coins=node('div','game-coins');coins.append(node('span','game-label','MOEDAS VESTI'),node('strong','','◈ '+progress.coins.toLocaleString('pt-BR')));
+ stats.append(levelBox,xp,coins);parent.append(stats);
+}
+function startRound(){
+ if(!economyReady()){toast('O salvamento precisa estar disponível para iniciar uma partida.');return}
+ if(round&&!round.finished)return;
+ round=createRound(crypto.randomUUID());renderPanel(true);$('game-board')?.focus({preventScroll:true})
+}
+function moveGame(target){
+ if(!economyReady()||!round||round.finished)return;
+ const next=moveRound(round,target);if(next===round)return;
+ const picked=next.collected>round.collected;round=next;
+ if(round.finished){
+  const reward=roundReward(round);saveGameProgress(awardRound(gameProgress(),round));
+  renderPanel(true);$('game-result')?.focus({preventScroll:true});toast('Rodada concluída · +'+reward.coins+' moedas · +'+reward.xp+' XP');
+ }else{
+  paintGameBoard();if(picked)$('game-round-status').textContent='Cristal coletado! '+round.collected+' de '+CRYSTALS;
+ }
+}
+function paintGameBoard(){
+ const board=$('game-board');if(!board||!round)return;
+ $('game-moves').textContent=round.moves+' passos';
+ $('game-crystals').textContent=round.collected+' / '+CRYSTALS+' cristais';
+ for(const tile of board.querySelectorAll('button[data-tile]')){
+  const position=Number(tile.dataset.tile),player=position===round.position,crystal=round.remaining.includes(position),step=adjacent(round.position,position);
+  tile.dataset.player=String(player);tile.dataset.crystal=String(crystal);tile.dataset.step=String(step);
+  tile.disabled=!step||!economyReady();tile.textContent=player?'●':crystal?'◆':step?'·':'';
+  tile.setAttribute('aria-label',(player?'Você':crystal?'Cristal':'Caminho')+', linha '+(Math.floor(position/BOARD_SIZE)+1)+', coluna '+(position%BOARD_SIZE+1));
+ }
+}
+function renderTrail(parent){
+ const header=node('section','trail-header');header.append(node('div','trail-art','✦'),node('h3','','Trilha dos Cristais'),node('p','','Explore o jardim, caminhe até os cristais e use suas recompensas para personalizar o Vesti.'));parent.append(header);
+ if(!round||round.finished){
+  if(round?.finished){
+   const reward=roundReward(round),result=node('div','game-result');result.id='game-result';result.tabIndex=-1;result.append(node('span','result-icon',round.collected===CRYSTALS?'✧':'◇'),node('h3','',round.collected===CRYSTALS?'Trilha completa!':'Fim da trilha'),node('p','',round.collected+' de '+CRYSTALS+' cristais coletados'),node('strong','','+'+reward.coins+' moedas · +'+reward.xp+' XP'));parent.append(result)
+  }
+  const rules=node('div','game-rules');rules.append(node('span','','18 passos'),node('span','','5 cristais'),node('span','','Até 40 moedas'));parent.append(rules);
+  const play=button(round?.finished?'Jogar novamente':'Iniciar exploração',startRound,'primary game-primary');play.disabled=!economyReady();parent.append(play);
+  return;
+ }
+ const status=node('div','game-round-info'),moves=node('strong'),crystals=node('strong');moves.id='game-moves';crystals.id='game-crystals';status.append(moves,crystals);parent.append(status);
+ const board=node('div','game-board');board.id='game-board';board.tabIndex=0;board.setAttribute('aria-label','Mapa da trilha, use as setas ou toque nas casas vizinhas');
+ board.onkeydown=e=>{const dir={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key];if(dir){e.preventDefault();moveGame(directionTarget(round.position,dir))}};
+ for(let i=0;i<BOARD_SIZE**2;i++){const tile=button('',()=>{moveGame(i);$('game-board')?.focus({preventScroll:true})},'game-tile');tile.dataset.tile=String(i);board.append(tile)}
+ parent.append(board);
+ const live=node('p','game-instructions','Toque nas casas vizinhas ou use as setas do teclado.');live.id='game-round-status';live.setAttribute('role','status');parent.append(live);
+ const controls=node('div','game-controls');
+ for(const [dir,label,symbol] of [['left','Esquerda','←'],['up','Cima','↑'],['down','Baixo','↓'],['right','Direita','→']]){
+  const b=button(symbol,()=>moveGame(directionTarget(round.position,dir)),'');b.setAttribute('aria-label',label);controls.append(b)
+ }
+ parent.append(controls);paintGameBoard();
+}
+function renderGameShop(parent){
+ const progress=gameProgress();
+ parent.append(node('p','game-intro','Use as moedas que ganhou nas trilhas. Os itens adquiridos ficam na sua conta e podem ser usados ou retirados quando quiser.'));
+ for(const [id,item] of Object.entries(SHOP)){
+  const owned=progress.owned.includes(id),equipped=progress.equipped.includes(id),card=node('article','shop-item');
+  const preview=node('div','shop-preview',item.icon);preview.dataset.item=id;preview.setAttribute('aria-hidden','true');
+  const detail=node('div','shop-detail');detail.append(node('small','game-label',item.kind==='home'?'CASA':'PERSONAGEM'),node('h3','',item.name),node('p','',item.description));
+  const action=button(owned?(equipped?'Retirar':'Usar'):'◈ '+item.price,()=>{
+   if(!economyReady())return;
+   if(owned){saveGameProgress(toggleItem(gameProgress(),id));renderPanel(true);return}
+   const purchase=buyItem(gameProgress(),id);if(!purchase.ok){toast('Você ainda não tem moedas suficientes.');return}
+   saveGameProgress(purchase.state);renderPanel(true);toast(item.name+' adquirido! '+(item.kind==='home'?'Entre em casa para conferir.':'O broche está equipado no personagem.'))
+  },owned?'':'primary');
+  action.disabled=!economyReady()||(!owned&&progress.coins<item.price);
+  if(owned)detail.append(node('span','shop-owned',equipped?'Equipado':'Na sua coleção'));
+  card.append(preview,detail,action);parent.append(card)
+ }
+ parent.append(node('p','note','Moedas virtuais de teste, sem valor monetário. Não há pagamentos ou trocas entre contas.'));
+}
+function renderGameAchievements(parent){
+ for(const item of achievements(gameProgress())){
+  const card=node('article','game-achievement');card.dataset.done=String(item.done);const icon=node('span','achievement-icon',item.done?'✓':'◇'),info=node('div');info.append(node('h3','',item.title),node('p','',item.description));card.append(icon,info);parent.append(card)
+ }
+}
+function renderGames(){
+ gameSummary(content);
+ const tabs=node('div','tabs game-tabs');
+ for(const [id,label] of [['play','Explorar'],['shop','Loja'],['achievements','Conquistas']])tabs.append(button(label,()=>{gameTab=id;renderPanel()},'',gameTab===id));
+ content.append(tabs);
+ if(gameTab==='shop')renderGameShop(content);else if(gameTab==='achievements')renderGameAchievements(content);else renderTrail(content);
+ const status=node('p','note game-save');status.id='game-save-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');content.append(status);
+ const sync=button('Sincronizar progresso',async()=>{if(autosave.status==='blocked'){await reloadAccount();return}const saved=await autosave.settle();toast(saved?'Progresso salvo.':'Não foi possível salvar. Tente novamente.');if(page==='games')renderPanel(true)},'account-button');sync.disabled=store.readOnly;content.append(sync);updateSaveUI();
+}
+
+function renderPanel(keepScroll=false){const top=keepScroll?content.scrollTop:0;content.replaceChildren();if(page==='studio')renderStudio();else if(page==='styles')renderStyles();else if(page==='friends')renderFriends();else if(page==='account')renderAccount();else if(page==='pet')renderPet();else if(page==='games')renderGames();content.scrollTop=top}
 
 for(let i=0;i<54;i++){const dot=node('div','drop');dot.style.setProperty('--x',(i*83%103)+'%');dot.style.setProperty('--dur',(.7+(i%8)*.12)+'s');dot.style.setProperty('--delay',(-i*.17)+'s');$('weather-fx').append(dot)}
 function weatherUpdate(){environment=environmentFor(weather);stage.dataset.phase=environment.phase;stage.dataset.weather=environment.weather;$('weather').textContent=weather?.current?Math.round(weather.current.temp)+'° · São Paulo · '+weatherLabel[environment.weather]:'⌁ '+phaseLabel[environment.phase]+' · clima indisponível';viewer?.lighting(environment)}
@@ -248,28 +349,38 @@ async function refreshWeather(){try{const resp=await fetch(forecastURL(-23.55,-4
 $('weather').onclick=refreshWeather;
 
 async function initializeViewer(){
- const canvas=$('viewer');let root=null,renderer,scene,camera,controls,lighting,rootPreset,idle,face,worldScene;
+ const canvas=$('viewer');let root=null,renderer,scene,avatarScene,worldCamera,avatarCamera,controls,lighting,rootPreset,idle,face,worldScene,prismPin;
  try{
-  const [THREE,{OrbitControls},model,variant,{createIdleMotion},{createVestiWorld}]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('./stylized-avatar.js?v=16'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=20')]);
-  renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  canvas.replaceChildren(renderer.domElement);scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(32,1,.1,50);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=.7;controls.maxDistance=10;controls.maxPolarAngle=Math.PI*.87;
-  const hemi=new THREE.HemisphereLight(0xffffff,0x899486,1.4),key=new THREE.DirectionalLight(0xfff5db,2.3),fill=new THREE.DirectionalLight(0xcfe4ff,.75);key.position.set(3,5,4);fill.position.set(-4,2,-3);scene.add(hemi,key,fill);
-  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.40,48),new THREE.MeshBasicMaterial({color:0x15221d,transparent:true,opacity:.22,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.003;scene.add(shadow);worldScene=createVestiWorld(THREE,scene);
-  let lastWidth=0,lastHeight=0;
-  function fit(){const height=2.36*Number(body().height)/100,aspect=camera.aspect,tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),target=focused?1.95*Number(body().height)/100:height*.49,z=focused?Math.max(.92,.48/(2*tan*Math.min(aspect,1))):Math.max(height*1.10/(2*tan),1.50/(2*tan*aspect));worldScene.setFocused(focused);controls.minDistance=focused?.55:1.7;controls.target.set(0,target,0);camera.position.set(0,target+(focused?0:.06),z);controls.update()}
-  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||w===lastWidth&&h===lastHeight)return;lastWidth=w;lastHeight=h;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);fit()}
-  function select(id){if(rootPreset===id&&root)return;if(root){scene.remove(root);variant.releaseVesti(root);model.releaseStylizedAvatar(root)}root=model.createStylizedAvatar(id);variant.prepareVesti(root);rootPreset=id;scene.add(root);idle=createIdleMotion(root,{greetings:true});face=model.createStylizedFaceMotion(root);fit()}
+  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createAvatarControls}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=16'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=21'),import('./avatar-controls.js?v=21')]);
+  renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
+  const el=renderer.domElement;el.tabIndex=0;el.setAttribute('aria-label','Gire o personagem com as setas ou arraste; aproxime com pinça, roda ou teclas + e -');canvas.replaceChildren(el);
+  // Two cameras and two scene graphs: changing the avatar view cannot move
+  // the room, the cabin or the pet. One renderer preserves performance.
+  scene=new THREE.Scene();avatarScene=new THREE.Scene();
+  worldCamera=new THREE.PerspectiveCamera(32,1,.1,50);avatarCamera=new THREE.PerspectiveCamera(32,1,.1,50);
+  function makeLights(target){const hemi=new THREE.HemisphereLight(0xffffff,0x899486,1.4),key=new THREE.DirectionalLight(0xfff5db,2.3),fill=new THREE.DirectionalLight(0xcfe4ff,.75);key.position.set(3,5,4);fill.position.set(-4,2,-3);target.add(hemi,key,fill);return {hemi,key,fill}}
+  const lights=[makeLights(scene),makeLights(avatarScene)];
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.40,48),new THREE.MeshBasicMaterial({color:0x15221d,transparent:true,opacity:.22,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.003;avatarScene.add(shadow);worldScene=createVestiWorld(THREE,scene);
+  controls=createAvatarControls(el,({yaw,zoom})=>{if(root)root.rotation.y=yaw;avatarCamera.zoom=zoom;avatarCamera.updateProjectionMatrix()});
+  const tan=Math.tan(THREE.MathUtils.degToRad(avatarCamera.fov/2));let lastWidth=0,lastHeight=0;
+  function fitWorld(){const target=1.16,z=Math.max(2.36*1.10/(2*tan),2.18/(2*tan*worldCamera.aspect));worldCamera.position.set(0,target+.06,z);worldCamera.lookAt(0,target,0);worldCamera.updateProjectionMatrix()}
+  function fit(){const height=2.36*Number(body().height)/100,aspect=avatarCamera.aspect,target=focused?1.95*Number(body().height)/100:height*.49,z=focused?Math.max(.92,.48/(2*tan*Math.min(aspect,1))):Math.max(height*1.10/(2*tan),1.50/(2*tan*aspect));avatarCamera.position.set(0,target+(focused?0:.06),z);avatarCamera.lookAt(0,target,0);avatarCamera.updateProjectionMatrix()}
+  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||w===lastWidth&&h===lastHeight)return;lastWidth=w;lastHeight=h;worldCamera.aspect=avatarCamera.aspect=w/h;renderer.setSize(w,h);fitWorld();fit()}
+  function makePrismPin(){
+   const chest=root.getObjectByName('chest'),pin=new THREE.Group();pin.position.set(-.16,.028,.182);
+   const rim=new THREE.Mesh(new THREE.OctahedronGeometry(.061),new THREE.MeshStandardMaterial({color:0xe9bc60,metalness:.45,roughness:.3}));rim.scale.set(.85,1,.31);pin.add(rim);
+   const stone=new THREE.Mesh(new THREE.OctahedronGeometry(.047),new THREE.MeshStandardMaterial({color:0x7cf4da,emissive:0x155a4e,roughness:.22}));stone.position.z=.018;stone.scale.z=.50;pin.add(stone);
+   chest?.add(pin);pin.visible=(world.progress?.equipped||[]).includes('prismPin');return pin
+  }
+  function select(id){if(rootPreset===id&&root)return;if(root){avatarScene.remove(root);variant.releaseVesti(root);model.releaseStylizedAvatar(root)}root=model.createStylizedAvatar(id);variant.prepareVesti(root);rootPreset=id;avatarScene.add(root);prismPin=makePrismPin();idle=createIdleMotion(root,{greetings:true});face=model.createStylizedFaceMotion(root);controls.reset();fit()}
   let lastPose;
-  function doApply(c,b){if(!root)return;variant.setVestiVariants(root,c);variant.setVestiColors(root,c.colors);model.applyStylizedAppearance(root,c);root.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);if(lastPose!==b.animation){lastPose=b.animation;idle?.reset();variant.setVestiPose(root,b.animation==='vesti_pose')}}
-  lighting=env=>{const l=world.place==='indoor'?{sky:0xfff7e9,ground:0xb2a795,hemisphere:1.65,keyColor:0xffecd4,key:2.15,fillColor:0xe0edff,fill:.85}:sceneLighting(env);hemi.color.set(l.sky);hemi.groundColor.set(l.ground);hemi.intensity=l.hemisphere;key.color.set(l.keyColor);key.intensity=l.key;fill.color.set(l.fillColor);fill.intensity=l.fill};
-  viewer={select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:fit,lighting,world:value=>{worldScene.apply(value);shadow.position.y=value.place==='indoor'?.029:.003},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
+  function doApply(c,b){if(!root)return;variant.setVestiVariants(root,c);variant.setVestiColors(root,c.colors);model.applyStylizedAppearance(root,c);root.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);if(lastPose!==b.animation){lastPose=b.animation;idle?.reset();variant.setVestiPose(root,b.animation==='vesti_pose')}if(prismPin){prismPin.position.z=['puffer','coat','parka','hoodie'].includes(c.top)?.205:.164;prismPin.visible=world.progress.equipped.includes('prismPin')}}
+  lighting=env=>{const l=world.place==='indoor'?{sky:0xfff7e9,ground:0xb2a795,hemisphere:1.65,keyColor:0xffecd4,key:2.15,fillColor:0xe0edff,fill:.85}:sceneLighting(env);for(const {hemi,key,fill} of lights){hemi.color.set(l.sky);hemi.groundColor.set(l.ground);hemi.intensity=l.hemisphere;key.color.set(l.keyColor);key.intensity=l.key;fill.color.set(l.fillColor);fill.intensity=l.fill}};
+  viewer={select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:()=>{controls.resetZoom();fit()},reset:()=>{controls.reset();fit()},lighting,world:value=>{worldScene.apply(value);shadow.position.y=value.place==='indoor'?.029:.003;if(prismPin)prismPin.visible=value.progress.equipped.includes('prismPin')},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
   select(preset);apply();applyWorld();motionState();resize();new ResizeObserver(resize).observe(canvas);
-  let last=performance.now();renderer.setAnimationLoop(time=>{const dt=Math.min(.05,Math.max(0,(time-last)/1000));last=time;if(document.hidden||!canvas.clientWidth)return;controls.update();if(!paused&&!reduced.matches){const natural=body().animation==='idle',greeting=idle?.greeting;if(natural||greeting){idle?.update(dt,{automatic:natural});if(!natural&&greeting&&!idle.greeting){idle.reset();variant.setVestiPose(root,true)}}face?.update(dt);worldScene.update(dt)}worldScene.setCamera(camera);renderer.render(scene,camera)});
+  let last=performance.now();renderer.setAnimationLoop(time=>{const dt=Math.min(.05,Math.max(0,(time-last)/1000));last=time;if(document.hidden||!canvas.clientWidth||(page==='games'&&compact.matches))return;if(!paused&&!reduced.matches){const natural=body().animation==='idle',greeting=idle?.greeting;if(natural||greeting){idle?.update(dt,{automatic:natural});if(!natural&&greeting&&!idle.greeting){idle.reset();variant.setVestiPose(root,true)}}face?.update(dt);worldScene.update(dt)}renderer.clear();renderer.render(scene,worldCamera);renderer.clearDepth();renderer.render(avatarScene,avatarCamera)});
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('O 3D foi interrompido. Recarregue o Vesti para recuperar a prévia.');renderer.setAnimationLoop(null)});
- }catch(error){
-  console.warn('Vesti Studio 3D indisponível:',error);renderer?.dispose();const img=node('img');img.alt='Prévia estática do personagem padrão';canvas.replaceChildren(img);
-  const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},lighting(){}};select(preset);motionState();$('viewer-hint').textContent='Prévia estática · alterações salvas, mas o 3D está indisponível';for(const id of ['face-focus','reset-view','motion','wave','house-toggle'])$(id).disabled=true
- }
+ }catch(error){console.warn('Vesti Studio 3D indisponível:',error);renderer?.dispose();const img=node('img');img.alt='Prévia estática do personagem padrão';canvas.replaceChildren(img);const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},reset(){},lighting(){}};select(preset);motionState();$('viewer-hint').textContent='Prévia estática · jogos e salvamento funcionam sem 3D';for(const id of ['face-focus','reset-view','motion','wave','house-toggle'])$(id).disabled=true}
 }
 function lockAndReload(){if(sessionLocked)return;sessionLocked=true;autosave.close();rememberGuest(false);store.close();if(store!==guest)guest.close();document.body.style.visibility='hidden';location.replace(new URL('./',location.href).href)}
 if(cloud.configured)cloud.client?.auth.onAuthStateChange((event,session)=>{
