@@ -1,5 +1,5 @@
-import {availableTargets,targetRadius,portalMode,fishingTiming} from './minigames.js?v=30';
-import {PARK_BOUNDS,PARK_OBSTACLES} from './explore-motion.js?v=30';
+import {availableTargets,targetRadius,portalMode,fishingTiming} from './minigames.js?v=32';
+import {PARK_BOUNDS,PARK_OBSTACLES} from './explore-motion.js?v=32';
 
 // A small pool of original low-poly game props. All are in park world space,
 // so the camera, weather, and existing character occlusion still apply.

@@ -351,3 +351,16 @@
 .land-card button{min-height:42px}.land-card small{font-size:11px;margin:0}.land-complete{color:#a5e6cb}
 #land-message{font-size:12px;margin:12px 0 0}#land-back{width:100%;margin-top:10px}
 @media(max-width:760px){.land-pin{font-size:10px;min-height:34px;padding:6px 9px}.viewer-tools #land-open{padding:6px 9px;min-width:31px}.home-walk-tools{padding:0 10px}.home-walk-tools button,.land-walk-coins{font-size:11px;padding:8px 9px}.land-dialog{padding:14px;max-height:82dvh}.land-dialog-head{top:-14px}.stage-actions{gap:4px}.stage-actions button{padding:8px 10px!important}}
+
+.land-card .land-details{min-height:34px;padding:6px 10px;font-size:12px;background:transparent;color:#a5e6cb;border:1px solid #a5e6cb32;border-radius:9px}
+.land-milestones{border-top:1px solid #a5e6cb29;padding-top:6px;margin-top:3px}
+.land-milestones summary{cursor:pointer;color:#a5e6cb;font-weight:700;font-size:13px;padding:8px 0}
+.land-milestone{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:7px 5px;font-size:12px;border-top:1px solid #ffffff13}
+.land-milestone-level{font-weight:800;font-variant-numeric:tabular-nums;color:#a5e6cb}
+.land-milestone[data-state=next]{background:#a5e6cb13;border-radius:6px}.land-milestone[data-state=locked]{color:#bdc9c5}.land-milestone[data-state=done] small{color:#a5e6cb}
+.land-milestone small{white-space:nowrap;color:#e9d099;font-variant-numeric:tabular-nums}
+
+.land-milestone .land-peek{min-height:30px;padding:4px 8px;font-size:11px;color:#a5e6cb}
+.land-preview{position:absolute;z-index:12;inset: max(12px, env(safe-area-inset-top)) 16px auto;max-width:520px;margin:auto;background:#122b2add;backdrop-filter:blur(16px);border:1px solid #a5e6cb55;border-radius:15px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.land-preview div{display:grid;gap:3px}.land-preview small{font-size:10px;color:#a5e6cb}.land-preview strong{font-size:13px}.land-preview button{font-size:12px;white-space:nowrap}
+#app[data-land-preview=true] :is(.stage-header,.stage-footer,.viewer-tools,.scene-nav,#reward-preview,#land-pins){display:none!important}

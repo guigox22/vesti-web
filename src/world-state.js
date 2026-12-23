@@ -1,5 +1,5 @@
-import {normalizeLand} from './home-land.js?v=30';
-import {normalizeProgress} from './progression.js?v=30';
+import {normalizeLand} from './home-land.js?v=32';
+import {normalizeProgress} from './progression.js?v=32';
 // A small, private, account-scoped world. Defaults keep old accounts compatible.
 export const PET_COATS=Object.freeze({sable:'Caramelo',cream:'Creme',charcoal:'Cinza'});
 export function normalizeWorld(value){

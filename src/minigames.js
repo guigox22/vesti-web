@@ -1,6 +1,6 @@
 // Local, single-player rules. Game sessions are ephemeral; only earned progress
 // is persisted. All targets use the park's existing collision geometry.
-import {canStand,SPAWN} from './explore-motion.js?v=30';
+import {canStand,SPAWN} from './explore-motion.js?v=32';
 const freezePoints=points=>Object.freeze(points.map(([x,z])=>Object.freeze({x,z})));
 const crystalPoints=freezePoints([[0,-2],[0,-6],[0,7],[-4,2],[4,2],[-6,-1],[6,-1],[-3,-5],[6,7],[-6,8],[8,-3],[-1,9]]);
 const circuitPoints=freezePoints([[0,6],[5,2],[6,-2],[0,-5],[-5,0],[-4,3],[0,2.6]]);

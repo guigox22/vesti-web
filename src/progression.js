@@ -1,4 +1,4 @@
-import {MISSIONS,validMission,validRoundId,missionReward} from './minigames.js?v=30';
+import {MISSIONS,validMission,validRoundId,missionReward} from './minigames.js?v=32';
 // Vesti's first economy prototype: virtual coins only, no real-money purchases.
 // This client-side state is private per account, but is not anti-cheat authority.
 export const BOARD_SIZE=5,MAX_MOVES=18,CRYSTALS=5,XP_PER_LEVEL=100;

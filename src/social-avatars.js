@@ -1,8 +1,8 @@
 import {animatePremium} from './studio-expansion.js?v=29';
-import {walkAngles} from './explore-motion.js?v=30';
-import {createAvatarRewards} from './avatar-rewards.js?v=30';
+import {walkAngles} from './explore-motion.js?v=32';
+import {createAvatarRewards} from './avatar-rewards.js?v=32';
 import {createStudioWalkRig} from './studio-walk-rig.js?v=22';
-import {publicAppearance} from './social-online.js?v=30';
+import {publicAppearance} from './social-online.js?v=32';
 function nameTag(THREE,name){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112;const ctx=canvas.getContext('2d');
  ctx.fillStyle='#152c34e8';ctx.beginPath();ctx.roundRect(4,4,504,104,38);ctx.fill();

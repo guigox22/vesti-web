@@ -1,4 +1,5 @@
-import {normalizeLand,HOME_POND,pondSize,HOME_TREES,EXTRA_TREES,GARAGE,FIELD_FENCES} from './home-land.js?v=30';
+import {createEstateVisuals} from './estate-visuals.js?v=32';
+import {normalizeLand,HOME_POND,pondSize,HOME_TREES,EXTRA_TREES,GARAGE,FIELD_FENCES} from './home-land.js?v=32';
 // Original little Vesti home and dog built from reusable geometry.
 // House, ground and pet are fixed objects in one world; the camera orbits them.
 export function createVestiWorld(THREE,scene){
@@ -215,22 +216,24 @@ export function createVestiWorld(THREE,scene){
   const p=camera.position;rearWall.visible=p.z>=-3.32;frontWall.visible=p.z<=2.62;
   sideWalls[0].visible=p.x>=-3.72;sideWalls[1].visible=p.x<=3.72;
  }
+ const estate=createEstateVisuals(THREE,{garden,indoor,rearWall,mainTree,pet,head,torso,group,shape,box,ell,tube,material});
  let elapsed=0,joy=-1;
  const coats={sable:[0xbc8758,0xf3dfbf,0x79533e],cream:[0xe2c69a,0xfff0d5,0xc2a275],charcoal:[0x595d60,0xd6d7d7,0x33383c]};
  function apply(value){
-  pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';outdoor.visible=!indoor.visible;garden.visible=outdoor.visible;
-  const land=normalizeLand(value.land);pet.visible=land.pet>0;pet.scale.setScalar(land.pet>=3?1.18:1);
+  pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';garden.visible=!indoor.visible;
+  const land=normalizeLand(value.land);outdoor.visible=!indoor.visible&&land.house<4;pet.visible=land.pet>0;pet.scale.setScalar(land.pet>=3?1.18+Math.max(0,land.pet-3)*.018:1);
+  estate.apply(land,value.place);
   collar.color.set(land.pet>=3?0xd5ad53:land.pet>=2?0x8f87cf:0x60a39a);
   petComfort.visible=land.pet>=2;petLuxury.visible=land.pet>=3;
-  houseStages.forEach((g,i)=>g.visible=land.house>i);
+  houseStages.forEach((g,i)=>g.visible=land.house<4&&land.house>i);
   cabinWall.color.set(land.house>=3?0xb89e7d:land.house>=2?0xba825b:0x946d4e);
   cabinRoof.color.set(land.house>=3?0x38555b:land.house>=2?0x31575e:0x364c50);cabinTrim.color.set(land.house>=2?0xfff4d9:0xf5eee3);
-  mainTree.scale.setScalar(1+land.tree*.075);treeFlowers.visible=land.tree>=1;treeFruit.visible=land.tree>=2;
+  mainTree.scale.setScalar(1+Math.min(land.tree,3)*.075+Math.max(0,land.tree-3)*.045);treeFlowers.visible=land.tree>=1&&land.tree<4;treeFruit.visible=land.tree>=2&&land.tree<4;
   newTrees.forEach((g,i)=>g.visible=land.tree>=i+2);
   const size=pondSize(land);pondBank.scale.set(size.rx+.26,size.rz+.24,1);pondWater.scale.set(size.rx,size.rz,1);
   pondStones.forEach((o,i)=>{const a=i*Math.PI/4;o.position.x=HOME_POND.x+Math.cos(a)*(size.rx+.05);o.position.z=HOME_POND.z+Math.sin(a)*(size.rz+.01)});
   pondExtras.forEach((g,i)=>g.visible=land.pond>i);fenceStages[0].visible=land.field===1;fenceStages[1].visible=land.field>=2;fenceStages[2].visible=land.field>=3;
-  garageStages.forEach((g,i)=>g.visible=land.garage>i);
+  garageStages.forEach((g,i)=>g.visible=land.garage<3&&land.garage>i);
   const equipped=value.progress?.equipped||[];
   rewardPlant.visible=equipped.includes('crystalPlant');
   moonLamp.visible=equipped.includes('moonLamp');fishTank.visible=equipped.includes('fishTank');auroraTrophy.visible=equipped.includes('auroraTrophy');
@@ -241,6 +244,7 @@ export function createVestiWorld(THREE,scene){
  function update(dt){
   elapsed+=Math.min(.05,Math.max(0,dt));if(joy>=0){joy+=dt;if(joy>2.5)joy=-1}
   const happy=joy>=0?Math.sin(Math.PI*joy/2.5)**2:0;
+  estate.update(elapsed);
   if(fishTank.visible)fish.forEach((f,i)=>{f.position.x=Math.sin(elapsed*(.7+i*.15)+i*2.3)*.30;f.rotation.y=Math.cos(elapsed*(.7+i*.15)+i*2.3)<0?Math.PI:0});
   if(auroraTrophy.visible){trophyGem.rotation.y=elapsed*.45;trophyTip.rotation.y=-elapsed*.65}
   torso.scale.y=1+.025*Math.sin(elapsed*2.4);
@@ -251,5 +255,5 @@ export function createVestiWorld(THREE,scene){
   paws.forEach((leg,i)=>leg.rotation.x=.09*happy*Math.sin(elapsed*8+i*Math.PI/2));
   mouth.scale.y=.012+.009*happy;
  }
- return {apply,update,view,objects:{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls,moonLamp,fishTank,auroraTrophy,houseStages,mainTree,newTrees,pondWater,pondExtras,fenceStages,garageStages,petComfort,petLuxury},interact(){if(!pet.visible)return false;if(joy<0)joy=0;return true}};
+ return {apply,update,view,objects:{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls,moonLamp,fishTank,auroraTrophy,houseStages,mainTree,newTrees,pondWater,pondExtras,fenceStages,garageStages,petComfort,petLuxury,estate:estate.modules},interact(){if(!pet.visible)return false;if(joy<0)joy=0;return true}};
 }

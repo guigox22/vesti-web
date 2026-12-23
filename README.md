@@ -1,4 +1,4 @@
-# Vesti Web — versão 0.29.0
+# Vesti Web — versão 0.30.0
 
 ## Meu terreno: evolução com moedas Vesti
 
@@ -425,3 +425,10 @@ A aba Amigos usa o mesmo Supabase e identidade Google do personagem. Cadastre ap
 Aplicação: executar as migrações aditivas `supabase/migrations/202612230001_vesti_social.sql` e `202612230002_vesti_chat.sql` no projeto existente. Elas não alteram documentos privados, tokens, configuração Google, moedas nem inventário. As tabelas sociais usam RLS e negam acesso direto às roles de cliente; funções autenticadas validam o proprietário e vínculos. O sistema é beta para grupos pequenos; antes de escalar, migrar a presença para WebSockets/Realtime com autorização por canal; implementar moderação e política de retenção, e validar economia no servidor antes de trocas.
 
 Testes: `npm test`, `python tests/check_vesti.py`; testes SQL PGlite com três identidades e geometrias Three r170.
+
+### 0.30.0 — Evolução de propriedade de 0 a 100
+- Seis áreas independentes, cada qual com dez marcos (10, 20, …, 100). O dado persistido continua sendo o índice da etapa (1 = nível 10), preservando compras de versões anteriores. As moedas iniciais e preços já comprados não mudam.
+- Casa: cabana → sobrado → residência colonial → solar → villa → mansão → palacete → palácio. Interior recebe acabamentos concomitantes; o piso walkable existente é preservado.
+- Árvores, lago, campo, garagem e pet têm modelos próprios para cada marco, vegetação, fontes/carpa animadas, iluminação e decoração de alto nível. A garagem continua sem veículos funcionais.
+- As partes de alto nível são geradas sob demanda e detalhes repetidos são agrupados em instâncias para reduzir chamadas de desenho. Colisões e mapa 2D acompanham o terreno.
+- Compras usam somente moedas Vesti e salvam etapa e débito juntos. Não há novas cobranças reais nem mudança de schema.
