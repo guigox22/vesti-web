@@ -1,6 +1,6 @@
 // Original new garments. Each piece is a separate modular 3D silhouette;
 // attachments share the Studio joints and (for legs) skinning tags.
-import {PREMIUM_PRODUCTS} from './premium-products.js?v=28';
+import {PREMIUM_PRODUCTS} from './premium-products.js?v=29';
 const item=(label,color,extra={})=>Object.freeze({label,color,...extra});
 export const extraTops=Object.freeze({
  graphictee:item('Camiseta estampada','#26394a'),rugby:item('Camisa rugby','#b8404a'),henley:item('Camiseta henley','#a2a3a0'),utilityvest:item('Colete utilitário','#7c8361'),trackjacket:item('Jaqueta esportiva','#375f91'),croppedjacket:item('Jaqueta cropped','#d7a7bd'),wraptop:item('Blusa transpassada','#976e98'),longcoat:item('Casaco longo','#424859'),

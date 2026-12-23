@@ -1,9 +1,9 @@
-import {normalizeWorld} from './world-state.js?v=28';
-import {slotsForPreset,colorKeysForPreset} from './avatar-config.js?v=28';
-import {isStudioPreset,compactStudio} from './studio-config.js?v=28';
+import {normalizeWorld} from './world-state.js?v=29';
+import {slotsForPreset,colorKeysForPreset} from './avatar-config.js?v=29';
+import {isStudioPreset,compactStudio} from './studio-config.js?v=29';
 import {compactFace} from './face-customization.js?v=15';
-import {normalizeRepresentation} from './wardrobe-3d.js?v=28';
-import {createLookAppearance} from './look-snapshot.js?v=28';
+import {normalizeRepresentation} from './wardrobe-3d.js?v=29';
+import {createLookAppearance} from './look-snapshot.js?v=29';
 // Vesti 0.6.0: versioned local persistence, independent from the UI/Three.js.
 // The three legacy localStorage keys are read once; never overwritten automatically.
 export const DB_NAME='vesti-local', DB_VERSION=1, SCHEMA_VERSION=1;

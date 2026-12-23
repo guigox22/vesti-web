@@ -1,16 +1,16 @@
-import {PREMIUM_PRODUCTS,hasPremium,restrictPremium,dressPremium,formatBRL,normalizePremiumInventory} from './premium-products.js?v=28';
-import {animatePremium} from './studio-expansion.js?v=28';
-import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=28';
-import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=28';
-import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=28';
+import {PREMIUM_PRODUCTS,hasPremium,restrictPremium,dressPremium,formatBRL,normalizePremiumInventory} from './premium-products.js?v=29';
+import {animatePremium} from './studio-expansion.js?v=29';
+import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=29';
+import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=29';
+import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=29';
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
-import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=28';
-import {verifiedAppearance} from './look-snapshot.js?v=28';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=28';
+import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=29';
+import {verifiedAppearance} from './look-snapshot.js?v=29';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=29';
 import {environmentFor,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
-import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=28';
-import {normalizeWorld,PET_COATS} from './world-state.js?v=28';
+import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=29';
+import {normalizeWorld,PET_COATS} from './world-state.js?v=29';
 import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,awardMission,buyItem,toggleItem,levelInfo,achievements,SHOP,RARITIES,itemRequirements,canBuyItem,equippedEffect,BOARD_SIZE,CRYSTALS} from './progression.js?v=26';
 import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=23';
 import {connectExploreInput} from './explore-input.js?v=23';
@@ -20,8 +20,8 @@ import {paintMissionRadar} from './mission-scene.js?v=26';
 import {createAvatarRewards,createCarryProp,createFishingProp} from './avatar-rewards.js?v=26';
 import {createSceneWeather,cabinRainFloor} from './scene-weather.js?v=24';
 import {newOrbit,rotateOrbit,zoomOrbit,orbitPosition,frameDistance,cameraRelative,connectOrbitGestures,sceneViewport} from './orbit-camera.js?v=24';
-import {createSocialGateway,createParkConnection,codeFor,CODE,socialError} from './social-online.js?v=28';
-import {createSocialAvatars} from './social-avatars.js?v=28';
+import {createSocialGateway,createParkConnection,codeFor,CODE,socialError} from './social-online.js?v=29';
+import {createSocialAvatars} from './social-avatars.js?v=29';
 import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=18';
 
 const $=id=>document.getElementById(id), app=$('app'),stage=$('stage'), panel=$('panel'),content=$('panel-content');
@@ -661,7 +661,7 @@ $('weather').onclick=refreshWeather;
 async function initializeViewer(){
  const canvas=$('viewer');let root=null,renderer,scene,camera,gestures,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace,rewardFX,exploreFX,carryProp,fishingProp;
  try{
-  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=28'),import('./vesti-avatar.js?v=28'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=26'),import('./explore-park.js?v=27'),import('./studio-walk-rig.js?v=22')]);
+  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=29'),import('./vesti-avatar.js?v=29'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=26'),import('./explore-park.js?v=27'),import('./studio-walk-rig.js?v=22')]);
   renderer=new THREE.WebGLRenderer({alpha:false,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
   const el=renderer.domElement;el.tabIndex=0;const homeLabel='Arraste para girar a câmera; pinça ou roda para aproximar. Use setas e teclas + e - quando a câmera estiver em foco.';el.setAttribute('aria-label',homeLabel);canvas.replaceChildren(el);
   // One scene and one perspective camera: all objects occlude and move

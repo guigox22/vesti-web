@@ -1,3 +1,9 @@
+# Vesti Web — versão 0.28.1
+
+Correção de inicialização no GitHub Pages: os módulos `premium-products.js` e `studio-expansion.js` não estavam na lista de arquivos publicados, apesar de estarem no repositório. O workflow agora valida as dependências locais no artefato e interrompe a publicação se algum módulo estiver ausente. A entrada também exibe erro e opção de tentar novamente em vez de ficar indefinidamente verificando sessão. Nenhum dado de conta, personagem ou loja foi alterado.
+
+---
+
 # Vesti Web — versão 0.28.0
 
 ## Estúdio ampliado e coleção Premium

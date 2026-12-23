@@ -1,9 +1,9 @@
 // Original modular wardrobe for the Studio avatar creator, not a photo inventory.
-import {studioHairLabels} from './studio-config.js?v=28';
+import {studioHairLabels} from './studio-config.js?v=29';
 import {studioTops} from './studio-tops.js?v=16';
 import {studioBottoms,studioFootwear,studioSocks} from './studio-lower.js?v=16';
 import {studioAccessories} from './studio-accessories.js?v=16';
-import {extraTops,extraBottoms,extraFootwear,extraAccessories} from './studio-expansion.js?v=28';
+import {extraTops,extraBottoms,extraFootwear,extraAccessories} from './studio-expansion.js?v=29';
 const allAccessories={...studioAccessories,...extraAccessories};
 const piece=(label,color)=>({label,color});
 export const studioCatalog=Object.freeze({
