@@ -1,4 +1,4 @@
-import {createMovementInput,joystickVector} from './explore-motion.js?v=23';
+import {createMovementInput,joystickVector} from './explore-motion.js?v=30';
 export function connectExploreInput(overlay,{active,onExit,onReset}){
  const input=createMovementInput(),doc=overlay.ownerDocument,win=doc.defaultView;
  const stick=overlay.querySelector('#explore-joystick'),knob=stick.querySelector('.joystick-knob');

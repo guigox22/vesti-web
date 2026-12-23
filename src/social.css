@@ -328,3 +328,26 @@
 .premium-details h3{margin:0 0 5px}.premium-details p{margin:0 0 6px;line-height:1.4;font-size:13px}.premium-pieces{color:var(--premium-accent)}
 .premium-actions{display:flex;flex-wrap:wrap;gap:7px}.premium-actions button{flex:1;min-height:42px}.premium-link{width:100%;margin:12px 0}
 @media(max-width:760px){.game-tabs{flex-wrap:wrap}.game-tabs button{flex:1 1 40%}}
+
+/* World-space upgrade markers. The empty layer never intercepts camera drag. */
+#land-pins{position:absolute;inset:0;z-index:6;pointer-events:none}
+.land-pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-width:44px;min-height:38px;padding:5px 10px;border-radius:999px;color:#e4f6eb;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 3px 12px #142c3260;background:#1a3432dc;border-color:#c5e9d947;touch-action:manipulation}
+.land-pin:hover,.land-pin:focus-visible{background:#284b43;color:#fff}
+#land-open{font-size:12px;line-height:1.2;min-width:36px}
+#app:not([data-page=home]):not([data-explore-area=home]) #land-pins{display:none}
+.home-walk-tools{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;padding:0 14px}
+.home-walk-tools button,.land-walk-coins{font-size:12px;padding:9px 12px;border-radius:12px;pointer-events:auto}
+.land-walk-coins{color:#ffe5a7;pointer-events:none;font-weight:700;white-space:nowrap}
+.land-dialog{width:min(460px,92vw);max-height:85dvh;padding:18px;overflow:auto;border-color:#a5e6cb40}
+.land-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;position:sticky;top:-18px;padding:10px 0;background:var(--panel);z-index:1}
+.land-dialog-head h2{font-size:23px}.land-dialog-head p{color:#ffe1a0;font-weight:700;font-size:14px;margin-top:4px}
+#land-close{font-size:23px;line-height:1;min-width:42px;min-height:42px}
+#land-items{display:grid;gap:10px}.land-card{border:1px solid #a5e6cb2d;background:#ffffff06;border-radius:14px;padding:13px;display:grid;gap:8px}
+.land-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.land-card h3{font-size:15px}.land-card h4{margin:2px 0 0;font-size:14px;color:#e9f8f1}
+.land-card p{font-size:12px;color:#bbcfc8;line-height:1.4}.land-card .land-current{font-weight:700;color:#a5e6cb}
+.land-level{font-size:11px;font-weight:700;color:#aac6bb;white-space:nowrap}
+.land-rail{display:flex;gap:4px}.land-rail i{height:5px;border-radius:5px;flex:1;background:#ffffff18}.land-rail i[data-done=true]{background:#a5e6cb}
+.land-card button{min-height:42px}.land-card small{font-size:11px;margin:0}.land-complete{color:#a5e6cb}
+#land-message{font-size:12px;margin:12px 0 0}#land-back{width:100%;margin-top:10px}
+@media(max-width:760px){.land-pin{font-size:10px;min-height:34px;padding:6px 9px}.viewer-tools #land-open{padding:6px 9px;min-width:31px}.home-walk-tools{padding:0 10px}.home-walk-tools button,.land-walk-coins{font-size:11px;padding:8px 9px}.land-dialog{padding:14px;max-height:82dvh}.land-dialog-head{top:-14px}.stage-actions{gap:4px}.stage-actions button{padding:8px 10px!important}}

@@ -1,7 +1,7 @@
-import {PARK_OBSTACLES,PARK_BOUNDS} from './explore-motion.js?v=23';
+import {PARK_OBSTACLES,PARK_BOUNDS} from './explore-motion.js?v=30';
 import {newOrbit,orbitPosition} from './orbit-camera.js?v=23';
 import {createSceneWeather} from './scene-weather.js?v=24';
-import {createMissionScene,drawMissionTargets} from './mission-scene.js?v=26';
+import {createMissionScene,drawMissionTargets} from './mission-scene.js?v=30';
 // Original compact park: shared geometry and low-poly props for phones.
 export function createExplorePark(THREE){
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(44,1,.1,80);

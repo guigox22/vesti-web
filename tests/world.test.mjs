@@ -50,8 +50,8 @@ class Geo{};class Shape{moveTo(){}lineTo(){}closePath(){}}
 const THREE={Group:Obj,Mesh,MeshStandardMaterial:Material,MeshBasicMaterial:Material,BoxGeometry:Geo,SphereGeometry:Geo,CylinderGeometry:Geo,CircleGeometry:Geo,ExtrudeGeometry:Geo,OctahedronGeometry:Geo,Shape};
 test('world builds both locations, fixed companion and happy reaction',()=>{
  const scene=new Obj(),world=createVestiWorld(THREE,scene),[room,cabin,pet]=scene.children;
- world.apply(normalizeWorld());assert.equal(room.visible,false);assert.equal(cabin.visible,true);assert.equal(pet.visible,true);
- world.apply(normalizeWorld({place:'indoor',petCoat:'cream'}));assert.equal(room.visible,true);assert.equal(cabin.visible,false);
+ world.apply(normalizeWorld());assert.equal(room.visible,false);assert.equal(cabin.visible,true);assert.equal(pet.visible,false);
+ world.apply(normalizeWorld({place:'indoor',petName:'Nino',petCoat:'cream'}));assert.equal(room.visible,true);assert.equal(cabin.visible,false);
  assert.equal(world.setCamera,undefined);assert.equal(world.setFocused,undefined);
  const petX=pet.position.x,cabinX=cabin.position.x;assert.equal(pet.visible,true);
  const dog=pet.children[1];assert.equal(dog.position.y,0);world.interact();world.update(.05);for(let i=0;i<20;i++)world.update(.05);assert.ok(dog.position.y>0);for(let i=0;i<60;i++)world.update(.05);assert.equal(dog.position.y,0);assert.equal(pet.position.x,petX);assert.equal(cabin.position.x,cabinX);

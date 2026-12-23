@@ -1,6 +1,6 @@
 import {sanitizeCustomization} from './avatar-config.js?v=29';
-import {SHOP} from './progression.js?v=26';
-import {canStand} from './explore-motion.js?v=23';
+import {SHOP} from './progression.js?v=30';
+import {canStand} from './explore-motion.js?v=30';
 export const CODE=/^[0-9A-F]{16}$/;
 export const codeFor=value=>String(value??'').trim().replaceAll('-','').toUpperCase();
 const clamp=(n,min,max,fallback)=>Number.isFinite(Number(n))&&n!==null?Math.min(max,Math.max(min,Number(n))):fallback;

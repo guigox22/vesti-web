@@ -19,14 +19,14 @@ export function canStand(x,z,obstacles=PARK_OBSTACLES,bounds=PARK_BOUNDS){
  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>bounds||Math.abs(z)>bounds)return false;
  return obstacles.every(o=>Math.hypot(x-o.x,z-o.z)>=o.r+.24);
 }
-export function stepWalker(state,input,delta,{obstacles=PARK_OBSTACLES,bounds=PARK_BOUNDS,speed=WALK_SPEED}={}){
+export function stepWalker(state,input,delta,{obstacles=PARK_OBSTACLES,bounds=PARK_BOUNDS,speed=WALK_SPEED,stand=(x,z)=>canStand(x,z,obstacles,bounds)}={}){
  const dt=Number.isFinite(delta)?clamp(delta,0,.05):0;
  const ix=Number.isFinite(input?.x)?input.x:0,iz=Number.isFinite(input?.z)?input.z:0,len=Math.hypot(ix,iz);
  let x=state.x,z=state.z,yaw=state.yaw;
  if(len>0&&dt>0){
   const dx=ix/Math.max(1,len)*speed*dt,dz=iz/Math.max(1,len)*speed*dt;
-  if(canStand(x+dx,z,obstacles,bounds))x+=dx;
-  if(canStand(x,z+dz,obstacles,bounds))z+=dz;
+  if(stand(x+dx,z))x+=dx;
+  if(stand(x,z+dz))z+=dz;
   const direction=Math.atan2(ix,iz),difference=Math.atan2(Math.sin(direction-yaw),Math.cos(direction-yaw));
   yaw+=difference*(1-Math.exp(-15*dt));
  }

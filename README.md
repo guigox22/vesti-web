@@ -1,3 +1,16 @@
+# Vesti Web — versão 0.29.0
+
+## Meu terreno: evolução com moedas Vesti
+
+- Botões de evolução ancorados aos objetos 3D; o botão ＋ no início e a opção Evoluir durante o passeio abrem a lista completa.
+- Casa, árvores, lago, cercado, garagem e pet possuem níveis progressivos e mudanças visuais. A garagem é uma estrutura para futuros veículos, sem carro nesta versão.
+- Andar aqui: explore o próprio jardim e o interior da casa com joystick ou WASD, câmera livre, obstáculos e transição pela opção Entrar/Sair de casa. Parque e amigos continuam separados. Mapa 2D do terreno disponível sem WebGL.
+- Novas contas começam com pet bloqueado; adoção inicial custa 160 moedas. Contas legadas com um pet salvo mantêm o cão no nível 1. O nome e a pelagem ficam preservados.
+- Melhorias usam apenas moedas virtuais, com preço e nível atual visíveis. O débito e a melhoria são persistidos juntos no documento revisionado da conta; nenhuma alteração em pagamentos reais.
+- Preços iniciais sujeitos a balanceamento. A avaliação gráfica e a performance em aparelhos reais permanecem necessárias.
+
+---
+
 # Vesti Web — versão 0.28.1
 
 Correção de inicialização no GitHub Pages: os módulos `premium-products.js` e `studio-expansion.js` não estavam na lista de arquivos publicados, apesar de estarem no repositório. O workflow agora valida as dependências locais no artefato e interrompe a publicação se algum módulo estiver ausente. A entrada também exibe erro e opção de tentar novamente em vez de ficar indefinidamente verificando sessão. Nenhum dado de conta, personagem ou loja foi alterado.

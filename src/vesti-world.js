@@ -1,3 +1,4 @@
+import {normalizeLand,HOME_POND,pondSize,HOME_TREES,EXTRA_TREES,GARAGE,FIELD_FENCES} from './home-land.js?v=30';
 // Original little Vesti home and dog built from reusable geometry.
 // House, ground and pet are fixed objects in one world; the camera orbits them.
 export function createVestiWorld(THREE,scene){
@@ -99,11 +100,12 @@ export function createVestiWorld(THREE,scene){
  // Compact garden cabin, kept behind the player and off centre. The landscape
  // remains the live weather background; this facade is the entrance.
  const outdoor=group(scene,3.25,0,-3.65);outdoor.scale.setScalar(1.55);
- box(outdoor,oak,0,.78,0,2.15,1.56,1.65);box(outdoor,trim,0,.05,0,2.35,.10,1.83);
+ const cabinWall=material(0x946d4e),cabinRoof=material(0x364c50),cabinTrim=material(0xf5eee3);
+ box(outdoor,cabinWall,0,.78,0,2.15,1.56,1.65);box(outdoor,cabinTrim,0,.05,0,2.35,.10,1.83);
  for(let i=1;i<=7;i++)box(outdoor,plank,0,i*.20,.834,2.13,.024,.012);
- for(const s of [-1,1]){const roof=box(outdoor,dark,s*.58,1.77,0,1.37,.13,1.91);roof.rotation.z=-s*.42;}
+ for(const s of [-1,1]){const roof=box(outdoor,cabinRoof,s*.58,1.77,0,1.37,.13,1.91);roof.rotation.z=-s*.42;}
  const triangle=new THREE.Shape();triangle.moveTo(-1.075,0);triangle.lineTo(1.075,0);triangle.lineTo(0,.48);triangle.closePath();
- shape(outdoor,new THREE.ExtrudeGeometry(triangle,{depth:1.65,bevelEnabled:false}),oak,0,1.56,-.825,1,1,1);
+ shape(outdoor,new THREE.ExtrudeGeometry(triangle,{depth:1.65,bevelEnabled:false}),cabinWall,0,1.56,-.825,1,1,1);
  box(outdoor,trim,-.55,.63,.85,.67,1.26,.08);box(outdoor,teal,-.55,.62,.91,.52,1.15,.06);ell(outdoor,cushion,-.38,.62,.955,.035,.035,.025);
  box(outdoor,trim,.49,.91,.85,.78,.70,.08);box(outdoor,glass,.49,.91,.90,.65,.58,.04);box(outdoor,trim,.49,.91,.94,.04,.61,.04);box(outdoor,trim,.49,.91,.94,.67,.04,.04);
  box(outdoor,plank,-.55,.045,1.02,.86,.09,.32);plant(outdoor,1.25,.75);
@@ -145,23 +147,68 @@ export function createVestiWorld(THREE,scene){
  const flat=(mat,x,z,rx,rz,y=.008)=>{const o=shape(garden,new THREE.CircleGeometry(1,64),mat,x,y,z,rx,rz,1);o.rotation.x=-Math.PI/2;return o};
  flat(meadow,1.5,-.9,7.0,5.6,.002);
  // The pond is a separate shoreline at the left rear, not under the cabin.
- flat(shore,-6.5,-6.5,3.45,2.60,.010);flat(water,-6.5,-6.5,3.19,2.36,.016);
- for(let i=0;i<8;i++){const a=i*Math.PI/4;ell(garden,shore,-6.5+Math.cos(a)*3.24,.10,-6.5+Math.sin(a)*2.37,.30,.15,.24)}
+ const pondBank=flat(shore,HOME_POND.x,HOME_POND.z,3.45,2.60,.010),pondWater=flat(water,HOME_POND.x,HOME_POND.z,3.19,2.36,.016),pondStones=[];
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;pondStones.push(ell(garden,shore,HOME_POND.x+Math.cos(a)*3.24,.10,HOME_POND.z+Math.sin(a)*2.37,.30,.15,.24))}
+ const pondExtras=[group(garden),group(garden),group(garden)],rock=material(0x8d9990),reed=material(0x59874d),lily=material(0xc879a1);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;ell(pondExtras[0],rock,HOME_POND.x+Math.cos(a)*3.67,.13,HOME_POND.z+Math.sin(a)*2.68,.25,.16,.19)}
+ // The decorative pier ends on the shore; water remains non-walkable.
+ for(let i=0;i<8;i++)box(pondExtras[1],oak,-3.44+i*.15,.11,-6.5,.135,.15,.95);
+ for(const x of [-3.5,-2.45])for(const z of [-6.95,-6.05])tube(pondExtras[1],oak,x,.20,z,.045,.40);
+ for(let i=0;i<13;i++){const a=i*2.39,x=HOME_POND.x+Math.cos(a)*3.3,z=HOME_POND.z+Math.sin(a)*2.3;const pad=ell(pondExtras[2],reed,x,.05,z,.22,.025,.16);pad.rotation.y=a;ell(pondExtras[2],lily,x,.09,z,.076,.045,.076)}
+ for(let i=0;i<10;i++){const a=i*.52,x=HOME_POND.x+Math.cos(a)*4.13,z=HOME_POND.z+Math.sin(a)*2.98;for(let j=0;j<3;j++)tube(pondExtras[2],reed,x+j*.055,.26+j*.03,z,.025,.50+j*.07)}
  // Foundation, gravel path, stepping stones and contact shadows.
  flat(path,3.25,-3.65,2.06,1.64,.015);
  const shadowMat=new THREE.MeshBasicMaterial({color:0x23392c,transparent:true,opacity:.20,depthWrite:false});
  flat(shadowMat,3.25,-3.65,1.89,1.37,.019);
  for(let i=0;i<10;i++){const t=i/9,x=2.42*(1-t)-.22*t,z=-1.93+4.1*t;flat(path,x,z,.42,.28,.021)}
  function tree(x,z,h){
-  tube(garden,bark,x,h*.31,z,.14*h,h*.62,.14*h);
-  ell(garden,leaves,x,h*.77,z,.35*h,.48*h,.35*h);ell(garden,leafLight,x-.18*h,h*.91,z+.08*h,.25*h,.33*h,.25*h);
-  ell(garden,leaves,x+.18*h,h*.76,z-.10*h,.26*h,.31*h,.25*h);flat(shadowMat,x,z,.39*h,.30*h,.013)
+  const g=group(garden,x,0,z);tube(g,bark,0,h*.31,0,.14*h,h*.62,.14*h);
+  ell(g,leaves,0,h*.77,0,.35*h,.48*h,.35*h);ell(g,leafLight,-.18*h,h*.91,.08*h,.25*h,.33*h,.25*h);
+  ell(g,leaves,.18*h,h*.76,-.10*h,.26*h,.31*h,.25*h);const shade=shape(g,new THREE.CircleGeometry(1,32),shadowMat,0,.013,0,.39*h,.30*h,1);shade.rotation.x=-Math.PI/2;return g
  }
- for(const [x,z,h] of [[-4,-2.9,2.8],[6.6,-4.5,3.1],[5.8,3.6,2.6],[-5.1,3.2,3.0],[-9.5,-1,3.5],[9.8,-10,4.1],[-10.2,-9,3.6],[0,-10.5,3.4],[9.5,7,3.4],[-8,8,3.1]])tree(x,z,h);
+ const trees=HOME_TREES.map(([x,z,h])=>tree(x,z,h)),mainTree=trees[0],newTrees=EXTRA_TREES.map(([x,z,h])=>tree(x,z,h));
+ const treeFlowers=group(mainTree),treeFruit=group(mainTree),flower=material(0xf1abe0),apple=material(0xdc694a);
+ for(let i=0;i<15;i++){const a=i*2.4,y=1.85+(i%4)*.23,x=Math.cos(a)*.76,z=Math.sin(a)*.71;ell(treeFlowers,flower,x,y,z,.12,.10,.12)}
+ for(let i=0;i<12;i++){const a=i*2.4;ell(treeFruit,apple,Math.cos(a)*.78,1.87+(i%3)*.25,Math.sin(a)*.73,.095,.095,.095)}
  // A 360-degree distant horizon with gentle hills. No camera-facing layer.
  for(let i=0;i<18;i++){const a=i*2*Math.PI/18,rr=27+(i%3)*2;ell(garden,i%2?hill:distant,Math.sin(a)*rr,-.6,Math.cos(a)*rr,6+(i%4),4.5+(i%5)*.9,6+(i%3))}
  const blossom=material(0xe9c480);
  for(let i=0;i<22;i++){const a=i*2.399,x=3.25+Math.cos(a)*(2.0+(i%3)*.15),z=-3.65+Math.sin(a)*1.6;if(z>-2.1&&Math.abs(x-2.4)<.78)continue;ell(garden,leaves,x,.10,z,.16,.10,.12);ell(garden,blossom,x,.19,z,.068,.065,.068)}
+ // Actual visible construction stages, kept in world coordinates.
+ const houseStages=[group(outdoor),group(outdoor),group(outdoor)],fenceStages=[group(garden),group(garden),group(garden)],garageStages=[group(garden),group(garden)];
+ const lampGlow=material(0xffd47d,.35);lampGlow.emissive?.set(0x8c4b14);
+ const porch=houseStages[0];box(porch,plank,0,.065,1.15,2.20,.13,.75);
+ for(const k of [-1,1]){box(porch,oak,k*.97,.73,1.37,.10,1.35,.10);box(porch,trim,k*.96,1.35,1.37,.14,.13,.14);box(porch,dark,k*.96,1.43,1.37,.23,.09,.23);ell(porch,lampGlow,k*.96,1.30,1.37,.09,.12,.09);plant(porch,k*.75,1.4)}
+ box(porch,cabinRoof,0,1.45,1.15,2.25,.12,.75);
+ const chalet=houseStages[1];for(const k of [-1,1]){box(chalet,trim,k*1.03,.82,.856,.11,1.54,.12);box(chalet,trim,k*1.08,.36,0,.10,.13,1.75)}
+ box(chalet,trim,.49,.51,.97,.88,.12,.17);box(chalet,oak,.49,.42,1.02,.88,.16,.22);for(let i=0;i<5;i++){ell(chalet,green,.18+i*.15,.53,1.02,.12,.09,.10);ell(chalet,flower,.18+i*.15,.62,1.03,.065,.05,.06)}
+ const manor=houseStages[2];box(manor,trim,0,.11,1.28,2.32,.12,.92);box(manor,trim,0,1.56,.86,2.17,.10,.15);box(manor,trim,0,.18,.86,2.14,.11,.14);
+ for(const k of [-1,1]){box(manor,trim,k*.98,.47,1.64,.10,.67,.10);box(manor,trim,k*.98,.81,1.35,.10,.10,.55)}
+ box(manor,cabinWall,.72,1.99,-.37,.22,.64,.25);box(manor,trim,.72,2.31,-.37,.31,.08,.34);
+ const fenceWood=material(0xac8052),fenceWhite=material(0xe9ddc6);
+ for(const f of FIELD_FENCES){
+  const alongX=f.w>f.d,length=alongX?f.w:f.d,posts=Math.max(2,Math.ceil(length/.65)+1);
+  for(const stage of [0,1]){
+   const g=fenceStages[stage],mat=stage?fenceWhite:fenceWood;
+   for(let i=0;i<posts;i++){const t=(i/(posts-1)-.5)*length;box(g,mat,f.x+(alongX?t:0),.49,f.z+(alongX?0:t),.12,.98,.12)}
+   for(const y of [.34,.73])box(g,mat,f.x,y,f.z,alongX?length:.08,.085,alongX?.08:length);
+  }
+ }
+ for(let i=0;i<9;i++){const x=6.3+i*.33,z=4.65;ell(fenceStages[1],green,x,.15,z,.20,.18,.15);ell(fenceStages[1],i%2?flower:blossom,x,.31,z,.095,.08,.09)}
+ for(const x of [5.72,6.36]){box(fenceStages[2],fenceWhite,x,1.07,5.15,.105,2.14,.105);for(let i=0;i<5;i++)ell(fenceStages[2],green,x+.09*Math.sin(i),.4+i*.35,5.15,.18,.19,.16)}
+ box(fenceStages[2],fenceWhite,6.04,2.13,5.15,.84,.12,.13);
+ const gx=GARAGE.x,gz=GARAGE.z,gw=GARAGE.w,gd=GARAGE.d,g1=garageStages[0],g2=garageStages[1];
+ box(g1,material(0x9da6a0),gx,.035,gz,gw,.07,gd);box(g1,path,gx,.012,gz+gd/2+.42,gw,.024,.85);
+ for(const sx of [-1,1])for(const sz of [-1,1])box(g1,oak,gx+sx*(gw/2-.13),1.15,gz+sz*(gd/2-.13),.18,2.30,.18);
+ box(g1,cabinRoof,gx,2.37,gz,gw+.24,.17,gd+.24);
+ for(const sx of [-1,1])box(g2,cabinWall,gx+sx*(gw/2-.13),1.1,gz,.17,2.13,gd);
+ box(g2,cabinWall,gx,1.10,gz-gd/2+.13,gw,2.13,.17);box(g2,trim,gx,2.1,gz+gd/2-.05,gw,.22,.15);
+ for(const sx of [-1,1])ell(g2,lampGlow,gx+sx*.98,1.95,gz+gd/2,.10,.10,.07);
+ const petComfort=group(scene,1.55,0,.38),petLuxury=group(scene,1.48,0,.98);
+ ell(petComfort,oak,0,.09,0,.32,.09,.24);ell(petComfort,teal,0,.15,0,.28,.065,.20);
+ tube(petComfort,metalForPet(),-.44,.055,.04,.10,.11);tube(petComfort,glass,-.44,.114,.04,.081,.009);
+ function metalForPet(){return material(0xd1a86f,.42)}
+ ell(petLuxury,blossom,0,.10,0,.09,.09,.09);ell(petLuxury,flower,.14,.08,.04,.07,.07,.07);
  // Contact shadow on the floor remains at the pet's ground position.
  function view(camera){
   if(!indoor.visible)return;
@@ -172,6 +219,18 @@ export function createVestiWorld(THREE,scene){
  const coats={sable:[0xbc8758,0xf3dfbf,0x79533e],cream:[0xe2c69a,0xfff0d5,0xc2a275],charcoal:[0x595d60,0xd6d7d7,0x33383c]};
  function apply(value){
   pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';outdoor.visible=!indoor.visible;garden.visible=outdoor.visible;
+  const land=normalizeLand(value.land);pet.visible=land.pet>0;pet.scale.setScalar(land.pet>=3?1.18:1);
+  collar.color.set(land.pet>=3?0xd5ad53:land.pet>=2?0x8f87cf:0x60a39a);
+  petComfort.visible=land.pet>=2;petLuxury.visible=land.pet>=3;
+  houseStages.forEach((g,i)=>g.visible=land.house>i);
+  cabinWall.color.set(land.house>=3?0xb89e7d:land.house>=2?0xba825b:0x946d4e);
+  cabinRoof.color.set(land.house>=3?0x38555b:land.house>=2?0x31575e:0x364c50);cabinTrim.color.set(land.house>=2?0xfff4d9:0xf5eee3);
+  mainTree.scale.setScalar(1+land.tree*.075);treeFlowers.visible=land.tree>=1;treeFruit.visible=land.tree>=2;
+  newTrees.forEach((g,i)=>g.visible=land.tree>=i+2);
+  const size=pondSize(land);pondBank.scale.set(size.rx+.26,size.rz+.24,1);pondWater.scale.set(size.rx,size.rz,1);
+  pondStones.forEach((o,i)=>{const a=i*Math.PI/4;o.position.x=HOME_POND.x+Math.cos(a)*(size.rx+.05);o.position.z=HOME_POND.z+Math.sin(a)*(size.rz+.01)});
+  pondExtras.forEach((g,i)=>g.visible=land.pond>i);fenceStages[0].visible=land.field===1;fenceStages[1].visible=land.field>=2;fenceStages[2].visible=land.field>=3;
+  garageStages.forEach((g,i)=>g.visible=land.garage>i);
   const equipped=value.progress?.equipped||[];
   rewardPlant.visible=equipped.includes('crystalPlant');
   moonLamp.visible=equipped.includes('moonLamp');fishTank.visible=equipped.includes('fishTank');auroraTrophy.visible=equipped.includes('auroraTrophy');
@@ -192,5 +251,5 @@ export function createVestiWorld(THREE,scene){
   paws.forEach((leg,i)=>leg.rotation.x=.09*happy*Math.sin(elapsed*8+i*Math.PI/2));
   mouth.scale.y=.012+.009*happy;
  }
- return {apply,update,view,objects:{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls,moonLamp,fishTank,auroraTrophy},interact(){if(joy<0)joy=0;return true}};
+ return {apply,update,view,objects:{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls,moonLamp,fishTank,auroraTrophy,houseStages,mainTree,newTrees,pondWater,pondExtras,fenceStages,garageStages,petComfort,petLuxury},interact(){if(!pet.visible)return false;if(joy<0)joy=0;return true}};
 }

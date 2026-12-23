@@ -1,27 +1,28 @@
+import {LAND_IDS,LAND_UPGRADES,nextLandUpgrade,purchaseLandUpgrade,homeWalker,stepHomeWalker,paintHomeMap,canStandHome} from './home-land.js?v=30';
 import {PREMIUM_PRODUCTS,hasPremium,restrictPremium,dressPremium,formatBRL,normalizePremiumInventory} from './premium-products.js?v=29';
 import {animatePremium} from './studio-expansion.js?v=29';
 import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=29';
 import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=29';
 import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=29';
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
-import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=29';
+import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=30';
 import {verifiedAppearance} from './look-snapshot.js?v=29';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=29';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=30';
 import {environmentFor,phaseLabel,weatherLabel} from './environment.js?v=11';
-import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
-import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=29';
-import {normalizeWorld,PET_COATS} from './world-state.js?v=29';
-import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,awardMission,buyItem,toggleItem,levelInfo,achievements,SHOP,RARITIES,itemRequirements,canBuyItem,equippedEffect,BOARD_SIZE,CRYSTALS} from './progression.js?v=26';
-import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=23';
-import {connectExploreInput} from './explore-input.js?v=23';
-import {paintExploreMap} from './explore-park.js?v=27';
-import {MISSIONS,createMission,stepMission,missionReward,nearestTarget,targetRadius,timeLabel,actionMode,fishingTiming} from './minigames.js?v=26';
-import {paintMissionRadar} from './mission-scene.js?v=26';
-import {createAvatarRewards,createCarryProp,createFishingProp} from './avatar-rewards.js?v=26';
+import {forecastURL,normalizeForecast} from './recommendations.js?v=30';
+import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=30';
+import {normalizeWorld,PET_COATS} from './world-state.js?v=30';
+import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,awardMission,buyItem,toggleItem,levelInfo,achievements,SHOP,RARITIES,itemRequirements,canBuyItem,equippedEffect,BOARD_SIZE,CRYSTALS} from './progression.js?v=30';
+import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=30';
+import {connectExploreInput} from './explore-input.js?v=30';
+import {paintExploreMap} from './explore-park.js?v=30';
+import {MISSIONS,createMission,stepMission,missionReward,nearestTarget,targetRadius,timeLabel,actionMode,fishingTiming} from './minigames.js?v=30';
+import {paintMissionRadar} from './mission-scene.js?v=30';
+import {createAvatarRewards,createCarryProp,createFishingProp} from './avatar-rewards.js?v=30';
 import {createSceneWeather,cabinRainFloor} from './scene-weather.js?v=24';
 import {newOrbit,rotateOrbit,zoomOrbit,orbitPosition,frameDistance,cameraRelative,connectOrbitGestures,sceneViewport} from './orbit-camera.js?v=24';
-import {createSocialGateway,createParkConnection,codeFor,CODE,socialError} from './social-online.js?v=29';
-import {createSocialAvatars} from './social-avatars.js?v=29';
+import {createSocialGateway,createParkConnection,codeFor,CODE,socialError} from './social-online.js?v=30';
+import {createSocialAvatars} from './social-avatars.js?v=30';
 import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=18';
 
 const $=id=>document.getElementById(id), app=$('app'),stage=$('stage'), panel=$('panel'),content=$('panel-content');
@@ -42,7 +43,7 @@ let premiumOwned=new Set(),premiumState='loading',previewPremium=null;
 let round=null,gameTab='play',shopFilter='all',previewReward=null,mission=null,missionPaused=false,watering=0,radarElapsed=0,missionSettlement=null;
 const defaultExploreOrbit=()=>newOrbit({pitch:.53});
 let exploreOrbit=defaultExploreOrbit(),wideView=false;
-let walker=newWalker(),exploreReturn='home',exploreMode='map',mapFrame=0,mapLast=0;
+let exploreArea='park',walker=newWalker(),exploreReturn='home',exploreMode='map',mapFrame=0,mapLast=0;
 let page='home',tab='appearance',focused=false,paused=false,busy=false,leaving=false,sessionLocked=false,viewer=null,weather=null,environment=environmentFor(null);
 let writeTail=Promise.resolve(),writes=0;
 const config=()=>customizations[preset],body=()=>bodyByPreset[preset];
@@ -72,6 +73,64 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)'),compact=matchMedia(
 function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),4400)}
 function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 function button(label,action,cls='',active){const b=node('button',cls,label);b.type='button';b.onclick=action;if(active!==undefined){b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}return b}
+let landSelection=null,landBusy=false,landMessage='';
+const landDialog=$('land-dialog'),landPins=new Map();
+for(const id of LAND_IDS){
+ const def=LAND_UPGRADES[id],pin=button('＋ '+def.label,()=>openLand(id),'land-pin glass');pin.hidden=true;pin.setAttribute('aria-label','Evoluir '+def.label);$('land-pins').append(pin);landPins.set(id,pin)
+}
+function hideLandPins(){for(const pin of landPins.values())pin.hidden=true}
+function placeLandPins(project,w,h){
+ if((page!=='home'&&!(page==='explore'&&exploreArea==='home'))||focused&&page==='home'||previewPremium||previewReward||landDialog.open){hideLandPins();return}
+ const inside=world.place==='indoor',used=[];
+ for(const id of LAND_IDS){
+  const b=landPins.get(id);
+  if(inside&&id!=='pet'){b.hidden=true;continue}
+  const pos=project(LAND_UPGRADES[id].anchor);
+  const top=page==='explore'?116:compact.matches?112:135,bottom=page==='explore'?148:compact.matches?205:110;
+  if(!pos?.visible||pos.x<42||pos.x>w-42||pos.y<top||pos.y>h-bottom||used.some(q=>Math.abs(q.x-pos.x)<79&&Math.abs(q.y-pos.y)<41)){b.hidden=true;continue}
+  used.push(pos);b.hidden=false;b.style.left=pos.x+'px';b.style.top=pos.y+'px';
+  const text=(world.land[id]<LAND_UPGRADES[id].levels.length-1?'＋ ':'✓ ')+LAND_UPGRADES[id].label;if(b.textContent!==text)b.textContent=text
+ }
+}
+function openLand(id=null){
+ if(!entered||sessionLocked)return;
+ landSelection=LAND_IDS.includes(id)?id:null;landMessage='';exploreControls.clear();hideLandPins();renderLandDialog();
+ if(!landDialog.open)landDialog.showModal()
+}
+function renderLandDialog(){
+ $('land-dialog-title').textContent=landSelection?LAND_UPGRADES[landSelection].label:'Evoluir terreno';
+ $('land-wallet').textContent='◈ '+world.progress.coins.toLocaleString('pt-BR')+' moedas Vesti';
+ $('land-items').replaceChildren();$('land-back').hidden=!landSelection;
+ for(const id of landSelection?[landSelection]:LAND_IDS){
+  const def=LAND_UPGRADES[id],current=world.land[id],next=nextLandUpgrade(world,id),card=node('article','land-card');
+  const top=node('div','land-card-head');top.append(node('h3','',def.label),node('span','land-level','Nível '+current+' / '+(def.levels.length-1)));card.append(top);
+  card.append(node('p','land-current',def.levels[current].name));
+  const rail=node('div','land-rail');for(let n=1;n<def.levels.length;n++){const dot=node('i');dot.dataset.done=String(n<=current);rail.append(dot)}card.append(rail);
+  if(next){card.append(node('h4','',next.name),node('p','',next.description));
+   const buy=button((id==='pet'&&current===0?'Adotar':'Evoluir')+' · ◈ '+next.price.toLocaleString('pt-BR'),()=>buyLand(id),'primary');
+   buy.disabled=landBusy||autosave.status==='error'||!economyReady()||world.progress.coins<next.price;card.append(buy);
+   if(world.progress.coins<next.price)card.append(node('small','note','Faltam '+(next.price-world.progress.coins).toLocaleString('pt-BR')+' moedas. Jogue para ganhar mais.'));
+  }else card.append(node('small','land-complete','Nível máximo'));
+  $('land-items').append(card)
+ }
+ if(autosave.status==='error')$('land-items').append(button('Tentar salvar novamente',async()=>{if(landBusy)return;landBusy=true;renderLandDialog();const ok=await autosave.settle();landBusy=false;landMessage=ok?'Melhorias salvas.':'Salvamento indisponível. Tente novamente.';if(landDialog.open)renderLandDialog()},'account-button'));
+ $('land-message').textContent=landMessage||'Usa apenas moedas obtidas nos jogos. Nenhum pagamento real.';
+}
+async function buyLand(id){
+ if(landBusy||autosave.status==='error'||!economyReady())return;
+ const result=purchaseLandUpgrade(world,id);if(!result.ok)return;
+ landBusy=true;landMessage='Salvando melhoria…';world=normalizeWorld(result.world);
+ autosave.mark();applyWorld();
+ // A purchase and its coin debit are written in one revision of the private document.
+ if(page==='explore'&&exploreArea==='home'&&!canStandHome(walker.x,walker.z,world)){walker=homeWalker(world.place);viewer?.resetExplore?.()}
+ renderLandDialog();const saved=await autosave.settle();landBusy=false;
+ landMessage=saved?result.upgrade.name+' desbloqueado!':'Melhoria pendente de salvamento. Sincronize antes de sair.';
+ if(landDialog.open)renderLandDialog();if(page==='pet')renderPanel(true);toast(landMessage)
+}
+$('land-open').onclick=()=>openLand();$('land-close').onclick=()=>landDialog.close();
+$('land-back').onclick=()=>{landSelection=null;renderLandDialog()};
+$('home-walk-upgrade').onclick=()=>openLand();
+landDialog.addEventListener('close',()=>{exploreControls.clear();if(page==='pet')renderPanel(true)});
 function heading(parent,label,description){const div=node('div','empty');div.append(node('h3','',label));if(description)div.append(node('p','',description));parent.append(div);return div}
 function setDirty(){autosave.mark();apply()}
 function apply(){viewer?.apply(previewPremium?dressPremium(effectiveConfig(),previewPremium,toggleAccessory):effectiveConfig(),body());$('avatar-title').textContent='Vesti Studio · '+models[preset]}
@@ -147,7 +206,8 @@ function advanceExplorer(dt,activeDelta=dt){
  // disproportionately while collision checks stay at the original 50 ms limit.
  let remaining=mission?activeDelta:dt;
  while(remaining>1e-6){const slice=Math.min(.05,remaining);remaining-=slice;
-  walker=stepWalker(walker,stopped?{x:0,z:0}:cameraRelative(exploreControls.input.read(slice),exploreOrbit.yaw),slice,mission?{speed:MISSIONS[mission.mode].speed}:{});
+  const input=stopped||landDialog.open?{x:0,z:0}:cameraRelative(exploreControls.input.read(slice),exploreOrbit.yaw);
+  walker=exploreArea==='home'?stepHomeWalker(walker,input,slice,world):stepWalker(walker,input,slice,mission?{speed:MISSIONS[mission.mode].speed}:{});
  }
  if(mission){
   if(!missionPaused&&!mission.finished)mission=stepMission(mission,walker,activeDelta);
@@ -162,30 +222,36 @@ function advanceExplorer(dt,activeDelta=dt){
 function drawMapFrame(time){
  if(page!=='explore'||exploreMode!=='map')return;
  const elapsed=Math.min(.25,Math.max(0,(time-mapLast)/1000)),dt=Math.min(.05,elapsed);mapLast=time;
- if(!document.hidden){advanceExplorer(dt,elapsed);paintExploreMap($('explore-map'),walker,exploreOrbit,environment,mission,onlinePark?peers:[],findFriend)}
+ if(!document.hidden){advanceExplorer(dt,elapsed);drawCurrentMap()}
  mapFrame=requestAnimationFrame(drawMapFrame)
+}
+function drawCurrentMap(){
+ const c=$('explore-map');
+ if(exploreArea==='home'){const project=paintHomeMap(c,walker,exploreOrbit,environment,world);if(project)placeLandPins(project,c.clientWidth,c.clientHeight)}
+ else {hideLandPins();paintExploreMap(c,walker,exploreOrbit,environment,mission,onlinePark?peers:[],findFriend)}
 }
 function resetExplorer(){
  if(mission){if(!economyReady()){toast('Sincronize seu progresso antes de jogar.');return}mission=createMission(mission.mode,crypto.randomUUID());showMission()}
- walker=newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();$('explore-status').textContent='Parado';viewer?.resetExplore?.();
+ walker=exploreArea==='home'?homeWalker(world.place):newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();$('explore-status').textContent='Parado';viewer?.resetExplore?.();
  if(mission){updateMissionHUD(true);$('explore-overlay').focus({preventScroll:true})}
- if(exploreMode==='map')paintExploreMap($('explore-map'),walker,exploreOrbit,environment,mission,onlinePark?peers:[],findFriend)
+ if(exploreMode==='map')drawCurrentMap()
 }
-function navigate(next){
+function navigate(next,area='park'){
  if(!entered)return;
+ hideLandPins();
  if(previewPremium&&next!=='home'){previewPremium=null;$('reward-preview').hidden=true;apply()}
  if(previewReward&&next!=='home'){previewReward=null;$('reward-preview').hidden=true;viewer?.preview?.(null)}
  if(!['home','studio','styles','friends','account','pet','games','explore'].includes(next))next='home';
  if(next==='explore'&&page==='explore')return;
  if($('friend-chat').open)$('friend-chat').close();
  if(page==='friends'&&next!=='friends'){clearInterval(socialRefresh);socialRefresh=null}
- if(page==='explore'){stopOnline();mapGestures.clear();exploreControls.clear();cancelAnimationFrame(mapFrame);viewer?.stopExplore?.();$('explore-overlay').hidden=true;delete app.dataset.exploreMode;mission=null;missionPaused=false;watering=0;missionSettlement=null;$('mission-finish').hidden=true}
+ if(page==='explore'){stopOnline();mapGestures.clear();exploreControls.clear();cancelAnimationFrame(mapFrame);viewer?.stopExplore?.();$('explore-overlay').hidden=true;$('home-walk-tools').hidden=true;delete app.dataset.exploreMode;delete app.dataset.exploreArea;mission=null;missionPaused=false;watering=0;missionSettlement=null;$('mission-finish').hidden=true}
  if(next==='explore'){
-  exploreReturn=page==='games'?'games':page==='friends'?'friends':'home';walker=newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();
+  exploreArea=area==='home'?'home':'park';exploreReturn=page==='games'?'games':page==='friends'?'friends':'home';walker=exploreArea==='home'?homeWalker(world.place):newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();
   try{exploreMode=viewer?.startExplore?.()?'3d':'map'}catch(error){console.warn('Exploração 3D indisponível:',error);viewer?.stopExplore?.();exploreMode='map'}
-  app.dataset.exploreMode=exploreMode;$('explore-mode-label').textContent=exploreMode==='3d'?'EXPLORAÇÃO 3D':'MAPA 2D · 3D INDISPONÍVEL';$('explore-overlay').hidden=false;$('explore-status').textContent='Parado';showMission();
+  app.dataset.exploreMode=exploreMode;app.dataset.exploreArea=exploreArea;$('home-walk-tools').hidden=exploreArea!=='home';$('explore-title').textContent=exploreArea==='home'?'Meu terreno':'Parque Vesti';updateHomeWalkUI();$('explore-mode-label').textContent=exploreMode==='3d'?'EXPLORAÇÃO 3D':'MAPA 2D · 3D INDISPONÍVEL';$('explore-overlay').hidden=false;$('explore-status').textContent='Parado';showMission();
  }
- page=next;if(page==='studio'&&wideView){wideView=false;syncWide();viewer?.frame?.()}app.dataset.page=page;panel.hidden=page==='home'||page==='explore';
+ const cameFromExplore=page==='explore';page=next;if(cameFromExplore&&page!=='explore')viewer?.frame?.();if(page==='studio'&&wideView){wideView=false;syncWide();viewer?.frame?.()}app.dataset.page=page;panel.hidden=page==='home'||page==='explore';
  for(const b of document.querySelectorAll('.scene-nav button')){if(b.dataset.page===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  $('pet-open').setAttribute('aria-pressed',String(page==='pet'));
  if(page==='explore'){
@@ -197,10 +263,10 @@ function navigate(next){
 }
 const changeExploreAngle=(dx,dy)=>{exploreOrbit=rotateOrbit(exploreOrbit,dx,dy,{minPitch:.10,maxPitch:1.18})};
 const changeExploreZoom=factor=>{exploreOrbit=zoomOrbit(exploreOrbit,factor,{minZoom:.62,maxZoom:1.55})};
-const mapGestures=connectOrbitGestures($('explore-map'),{active:()=>page==='explore'&&exploreMode==='map',rotate:changeExploreAngle,zoom:changeExploreZoom,keyboard:()=>false});
+const mapGestures=connectOrbitGestures($('explore-map'),{active:()=>page==='explore'&&exploreMode==='map'&&!landDialog.open,rotate:changeExploreAngle,zoom:changeExploreZoom,keyboard:()=>false});
 $('explore-camera-reset').onclick=()=>{exploreOrbit=defaultExploreOrbit()};
-const exploreControls=connectExploreInput($('explore-overlay'),{active:()=>page==='explore',onExit:()=>navigate(exploreReturn),onReset:resetExplorer});
-$('explore-open').onclick=()=>navigate('explore');
+const exploreControls=connectExploreInput($('explore-overlay'),{active:()=>page==='explore'&&!landDialog.open&&!$('friend-chat').open,onExit:()=>navigate(exploreReturn),onReset:resetExplorer});
+$('explore-open').onclick=()=>navigate('explore');$('home-walk-open').onclick=()=>navigate('explore','home');
 $('reward-preview-close').onclick=()=>{gameTab=previewPremium?'premium':'shop';navigate('games')};
 function showRewardPreview(id){
  if(!viewer?.preview){toast('A prévia requer o modo 3D.');return}
@@ -223,8 +289,9 @@ function setWide(value){wideView=value;syncWide();viewer?.frame?.()}
 $('world-view').onclick=()=>{focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');setWide(!wideView)};
 $('face-focus').onclick=()=>{wideView=false;syncWide();focused=!focused;viewer?.focus(focused);$('face-focus').textContent=focused?'Ver corpo':'Ver rosto';$('face-focus').setAttribute('aria-pressed',String(focused))};
 $('reset-view').onclick=()=>{wideView=false;syncWide();focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.reset?.()};
+function updateHomeWalkUI(){$('home-walk-door').textContent=world.place==='indoor'?'Sair de casa':'Entrar em casa';$('home-walk-coins').textContent='◈ '+world.progress.coins.toLocaleString('pt-BR');$('pet-open').textContent=world.land.pet?'🐾 Pet':'🐾 Adotar'}
 function applyWorld(){
- stage.dataset.place=world.place;
+ stage.dataset.place=world.place;updateHomeWalkUI();
  $('house-label').textContent=world.place==='indoor'?'Sair de casa':'Entrar em casa';
  $('house-toggle').setAttribute('aria-pressed',String(world.place==='indoor'));
  viewer?.world?.(world);viewer?.lighting(environment);
@@ -236,6 +303,7 @@ $('house-toggle').onclick=()=>{
  changeWorld({place:world.place==='indoor'?'outdoor':'indoor'});wideView=world.place==='indoor';syncWide();viewer?.frame?.();
  stage.classList.remove('place-changing');void stage.offsetWidth;stage.classList.add('place-changing');
 };
+$('home-walk-door').onclick=()=>{if(page!=='explore'||exploreArea!=='home')return;changeWorld({place:world.place==='indoor'?'outdoor':'indoor'});walker=homeWalker(world.place);exploreControls.clear();viewer?.resetExplore?.();if(exploreMode==='map')drawCurrentMap()};
 $('pet-open').onclick=()=>{if(focused){focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.focus(false)}navigate(page==='pet'?'home':'pet')};
 $('wave').onclick=()=>{if(focused){focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.focus(false)}if(!viewer?.wave?.())toast('Aguarde o gesto atual terminar.')};
 function motionState(){stage.dataset.paused=String(paused||reduced.matches);$('motion').textContent=reduced.matches?'Movimento reduzido':paused?'Retomar':'Pausar';$('motion').disabled=reduced.matches;$('motion').setAttribute('aria-pressed',String(paused||reduced.matches));$('wave').disabled=paused||reduced.matches||!viewer?.wave;const petAction=$('pet-interact');if(petAction)petAction.disabled=paused||reduced.matches||!viewer?.interact}
@@ -305,7 +373,7 @@ function stopOnline(){
  onlinePark=false;findFriend=null;peers=[];localWave=0;void connection?.stop();viewer?.socialPeers?.([]);updateOnlineHud();
 }
 function updateOnlineHud(){
- $('online-hud').hidden=!onlinePark;$('online-wave').hidden=!onlinePark;$('explore-title').textContent=onlinePark?'Parque online':'Parque Vesti';
+ $('online-hud').hidden=!onlinePark;$('online-wave').hidden=!onlinePark;$('explore-title').textContent=onlinePark?'Parque online':exploreArea==='home'?'Meu terreno':'Parque Vesti';
  if(!onlinePark)return;
  const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value};
  text('online-status',onlineStatus==='online'?peers.length+' '+(peers.length===1?'amigo no parque':'amigos no parque'):onlineStatus==='error'?onlineDetail:'Conectando ao parque…');
@@ -489,6 +557,7 @@ async function returnToLogin(signOutCloud=false){
  }catch{toast('Não foi possível sair. Tente novamente.')}finally{leaving=false;if(!sessionLocked)app.inert=false;updateSaveUI()}
 }
 function renderPet(){
+ if(!world.land.pet){heading(content,'Adote um pet','Comece sua jornada com um companheiro quando juntar moedas nos minigames.');content.append(button('Adotar cachorro · ◈ '+nextLandUpgrade(world,'pet').price,()=>openLand('pet'),'primary account-button'));return}
  const intro=heading(content,world.petName,'Seu companheiro acompanha você dentro e fora de casa.');
  const field=node('label','field','Nome do pet'),name=node('input');name.type='text';name.maxLength=24;name.value=world.petName;name.autocomplete='off';
  name.onchange=()=>{changeWorld({petName:name.value});name.value=world.petName;intro.querySelector('h3').textContent=world.petName};
@@ -497,7 +566,7 @@ function renderPet(){
  const choices=node('div','option-grid');for(const [id,label] of Object.entries(PET_COATS)){const b=button(label,()=>{changeWorld({petCoat:id});renderPanel(true)},'choice',world.petCoat===id);const swatch=node('span','swatch');swatch.style.backgroundColor={sable:'#bc8758',cream:'#e2c69a',charcoal:'#595d60'}[id];b.prepend(swatch);choices.append(b)}
  section.append(choices);content.append(section);
  const action=button('Fazer carinho',()=>{if(viewer?.interact?.())toast(world.petName+' ficou feliz!')},'primary account-button');action.id='pet-interact';action.disabled=paused||reduced.matches||!viewer?.interact;content.append(action);
- content.append(node('p','note','O nome e a pelagem ficam salvos com o seu personagem.'));
+ content.append(button('Evoluir pet',()=>openLand('pet'),'account-button'));content.append(node('p','note','O nome e a pelagem ficam salvos com o seu personagem.'));
 }
 function economyReady(){return entered&&!sessionLocked&&!leaving&&!store.readOnly&&autosave.status!=='blocked'}
 function gameProgress(){return world.progress}
@@ -661,7 +730,7 @@ $('weather').onclick=refreshWeather;
 async function initializeViewer(){
  const canvas=$('viewer');let root=null,renderer,scene,camera,gestures,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace,rewardFX,exploreFX,carryProp,fishingProp;
  try{
-  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=29'),import('./vesti-avatar.js?v=29'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=26'),import('./explore-park.js?v=27'),import('./studio-walk-rig.js?v=22')]);
+  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=29'),import('./vesti-avatar.js?v=29'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=30'),import('./explore-park.js?v=30'),import('./studio-walk-rig.js?v=22')]);
   renderer=new THREE.WebGLRenderer({alpha:false,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
   const el=renderer.domElement;el.tabIndex=0;const homeLabel='Arraste para girar a câmera; pinça ou roda para aproximar. Use setas e teclas + e - quando a câmera estiver em foco.';el.setAttribute('aria-label',homeLabel);canvas.replaceChildren(el);
   // One scene and one perspective camera: all objects occlude and move
@@ -673,9 +742,10 @@ async function initializeViewer(){
   let homeOrbit=newOrbit(),target=new THREE.Vector3(),baseDistance=5;
   function fit(){
    const height=2.36*Number(body().height)/100,aspect=Math.max(.15,viewAspect),visibleTan=tan*viewFraction;
+   if(page==='explore'&&exploreArea==='home'){followHome(walker);return}
    if(focused){target.set(0,1.95*Number(body().height)/100,0);baseDistance=Math.max(.84,.54/(2*visibleTan*Math.min(aspect,1)))}
    else if(wideView){
-    target.set(world.place==='indoor'?0:2.15,world.place==='indoor'?1.15:1.45,world.place==='indoor'?-.35:-1.9);
+    target.set(world.place==='indoor'?0:-.65,world.place==='indoor'?1.15:1.15,world.place==='indoor'?-.35:-2.7);
    }else{
     const isStudio=page==='studio';
     target.set(isStudio?0:.30,height*(isStudio?.49:.53),0);
@@ -685,14 +755,25 @@ async function initializeViewer(){
   }
   function updateCamera(){
    if(wideView){
-    const bounds=world.place==='indoor'?{min:{x:-3.8,y:0,z:-3.4},max:{x:3.8,y:3.15,z:2.7}}:{min:{x:-.65,y:0,z:-5.25},max:{x:5.5,y:3.6,z:1.1}};
+    const bounds=world.place==='indoor'?{min:{x:-3.8,y:0,z:-3.4},max:{x:3.8,y:3.15,z:2.7}}:{min:{x:-10.8,y:0,z:-9.9},max:{x:10.3,y:3.8,z:5.4}};
     baseDistance=frameDistance(bounds,target,homeOrbit,tan*viewFraction,Math.max(.15,viewAspect),.80);
    }
    const p=orbitPosition(target,homeOrbit,baseDistance);
    camera.position.set(p.x,Math.max(.14,p.y),p.z);camera.lookAt(target);camera.updateProjectionMatrix();worldScene.view(camera)
   }
+  function followHome(state){
+   const inside=world.place==='indoor',pos={x:state.x,y:inside?.9:1.12,z:state.z};
+   const distance=inside?Math.max(4,3.9/Math.max(.6,camera.aspect)):Math.max(6.4,5.2/Math.max(.68,camera.aspect));
+   const p=orbitPosition(pos,exploreOrbit,distance);camera.position.set(p.x,Math.max(.22,p.y),p.z);camera.lookAt(pos.x,pos.y,pos.z);camera.updateProjectionMatrix();worldScene.view(camera)
+  }
+  const pinVector=new THREE.Vector3();
+  function projectWorldPins(){
+   if(!canvas.clientWidth)return;
+   camera.updateMatrixWorld();
+   placeLandPins(anchor=>{pinVector.set(...anchor).project(camera);return {x:(pinVector.x+1)*canvas.clientWidth/2,y:(1-pinVector.y)*canvas.clientHeight/2,visible:pinVector.z>=-1&&pinVector.z<=1}},canvas.clientWidth,canvas.clientHeight)
+  }
   function resetHome(){homeOrbit=newOrbit({pitch:wideView?.51:.13,yaw:wideView?(world.place==='indoor'?-.34:-.53):0});fit()}
-  gestures=connectOrbitGestures(el,{active:()=>entered&&(page!=='explore'||exploreMode==='3d'),rotate:(dx,dy)=>{
+  gestures=connectOrbitGestures(el,{active:()=>entered&&!landDialog.open&&(page!=='explore'||exploreMode==='3d'),rotate:(dx,dy)=>{
     if(page==='explore')changeExploreAngle(dx,dy);
     else{homeOrbit=rotateOrbit(homeOrbit,dx,dy,{minPitch:focused?-.35:.01,maxPitch:1.32});updateCamera()}
    },zoom:factor=>{
@@ -719,12 +800,13 @@ async function initializeViewer(){
   function doApply(c,b){if(!root)return;variant.setVestiVariants(root,c);variant.setVestiColors(root,c.colors);model.applyStylizedAppearance(root,c);root.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);if(lastPose!==b.animation){lastPose=b.animation;idle?.reset();variant.setVestiPose(root,b.animation==='vesti_pose')}if(prismPin){prismPin.position.z=['puffer','coat','parka','hoodie'].includes(c.top)?.205:.164;prismPin.visible=world.progress.equipped.includes('prismPin')}fit()}
   function stopExplore(){
    park?.missions.reset();socialActors?.clear();socialActors=null;
-   if(exploreRoot){exploreFX?.dispose();carryProp?.dispose();fishingProp?.dispose();exploreFX=null;carryProp=null;fishingProp=null;park?.scene.remove(exploreRoot);exploreRig?.dispose();model.releaseStylizedAvatar(exploreRoot);exploreRoot=null;exploreRig=null;exploreFace=null}
-   gestures.clear();el.setAttribute('aria-label',homeLabel);
+   if(exploreRoot){exploreFX?.dispose();carryProp?.dispose();fishingProp?.dispose();exploreFX=null;carryProp=null;fishingProp=null;exploreRoot.parent?.remove(exploreRoot);exploreRig?.dispose();model.releaseStylizedAvatar(exploreRoot);exploreRoot=null;exploreRig=null;exploreFace=null}
+   if(root)root.visible=true;shadow.position.set(0,.026,0);shadow.visible=true;gestures.clear();el.setAttribute('aria-label',homeLabel);
   }
   function startExplore(){
    stopExplore();
-   if(!park)park=createExplorePark(THREE);socialActors=createSocialAvatars(THREE,park.scene,model,variant);park.atmosphere.set(environment);park.missions.update(mission,0,reduced.matches);
+   const privateLand=exploreArea==='home';
+   if(!privateLand){if(!park)park=createExplorePark(THREE);socialActors=createSocialAvatars(THREE,park.scene,model,variant);park.atmosphere.set(environment);park.missions.update(mission,0,reduced.matches)}
    // A separate copy preserves the studio pose, camera, and world. Only the
    // chosen visible outfit is rigged, avoiding skinning unused clothes.
    exploreRoot=model.createStylizedAvatar(preset);variant.prepareVesti(exploreRoot);
@@ -733,13 +815,13 @@ async function initializeViewer(){
    const pin=makePrismPin(exploreRoot);pin.position.z=['puffer','coat','parka','hoodie'].includes(c.top)?.205:.164;
    exploreRig=createStudioWalkRig(THREE,exploreRoot);exploreFX=createAvatarRewards(THREE,exploreRoot);exploreFX.set(equippedEffect(world.progress));carryProp=createCarryProp(THREE,exploreRoot);fishingProp=createFishingProp(THREE,exploreRoot);exploreFace=model.createStylizedFaceMotion(exploreRoot);
    if(!exploreRig.count)throw Error('A roupa não possui malhas de caminhada.');
-   exploreRoot.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);park.scene.add(exploreRoot);
-   el.setAttribute('aria-label','Parque Vesti 3D. Use o joystick ou WASD para caminhar e arraste a tela para girar a câmera.');
-   park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit);return true
+   exploreRoot.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);(privateLand?scene:park.scene).add(exploreRoot);if(privateLand){root.visible=false;shadow.position.set(walker.x,.026,walker.z)}
+   el.setAttribute('aria-label',(privateLand?'Meu terreno 3D.':'Parque Vesti 3D.')+' Use o joystick ou WASD para caminhar e arraste a tela para girar a câmera.');
+   if(privateLand)followHome(walker);else park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit);return true
   }
   function resetExplore(){
-   if(!exploreRoot||!park)return;exploreRoot.position.set(walker.x,0,walker.z);exploreRoot.rotation.y=walker.yaw;
-   exploreRig.apply(walkAngles(0,0));park.missions.update(mission,0,reduced.matches);park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit)
+   if(!exploreRoot)return;exploreRoot.position.set(walker.x,0,walker.z);exploreRoot.rotation.y=walker.yaw;
+   exploreRig.apply(walkAngles(0,0));if(exploreArea==='home'){followHome(walker);shadow.position.set(walker.x,.026,walker.z)}else if(park){park.missions.update(mission,0,reduced.matches);park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit)}
   }
   lighting=env=>{atmosphere.set(env,world.place==='indoor');park?.atmosphere.set(env)};
   viewer={startExplore,stopExplore,resetExplore,socialPeers:value=>socialActors?.sync(value),preview:id=>{rewardFX?.set(id||equippedEffect(world.progress));fit()},select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:()=>{homeOrbit=newOrbit({pitch:focused?0:.13});fit()},reset:resetHome,frame:resetHome,lighting,world:value=>{worldScene.apply(value);shadow.position.y=.026;worldScene.view(camera);if(prismPin)prismPin.visible=value.progress.equipped.includes('prismPin');rewardFX?.set(previewReward||equippedEffect(value.progress));exploreFX?.set(equippedEffect(value.progress))},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(effectiveConfig(),{...body(),animation:a})}};
@@ -757,6 +839,7 @@ async function initializeViewer(){
     if(onlinePark&&localWave>0&&!reduced.matches)p.armR=-2.1+.32*Math.sin(localWave*18);
     socialActors?.update(dt,reduced.matches);animatePremium(exploreRoot,dt,reduced.matches);exploreFX?.update(dt,reduced.matches);
     exploreRoot.position.set(state.x,p.bob,state.z);exploreRoot.rotation.y=state.yaw;exploreRig.apply(p);
+    if(exploreArea==='home'){if(!reduced.matches&&!paused){exploreFace?.update(dt);worldScene.update(dt)}shadow.position.set(state.x,.026,state.z);followHome(state);atmosphere.update(reduced.matches||paused?0:dt,camera);renderer.setClearColor(scene.background,1);renderer.clear();renderer.render(scene,camera);projectWorldPins();return}
     park.missions.update(mission,missionPaused?0:dt,reduced.matches);
     if(!reduced.matches)exploreFace?.update(dt);
     park.follow(state,camera.aspect,dt,false,reduced.matches,exploreOrbit);
@@ -764,10 +847,10 @@ async function initializeViewer(){
    }
    if(!paused&&!reduced.matches){const natural=body().animation==='idle',greeting=idle?.greeting;if(natural||greeting){idle?.update(dt,{automatic:natural});if(!natural&&greeting&&!idle.greeting){idle.reset();variant.setVestiPose(root,true)}}face?.update(dt);worldScene.update(dt)}
    rewardFX?.update(dt,paused||reduced.matches);animatePremium(root,dt,paused||reduced.matches);
-   atmosphere.update(paused||reduced.matches?0:dt,camera);renderer.setClearColor(scene.background,1);renderer.clear();renderer.render(scene,camera)
+   atmosphere.update(paused||reduced.matches?0:dt,camera);renderer.setClearColor(scene.background,1);renderer.clear();renderer.render(scene,camera);projectWorldPins()
   });
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer.setAnimationLoop(null);delete stage.dataset.render;if(page==='explore'){exploreMode='map';app.dataset.exploreMode='map';$('explore-mode-label').textContent='MAPA 2D · 3D INDISPONÍVEL';mapLast=performance.now();mapFrame=requestAnimationFrame(drawMapFrame)}toast('O 3D foi interrompido. Recarregue o Vesti para recuperar a prévia.')});
- }catch(error){console.warn('Vesti Studio 3D indisponível:',error);renderer?.dispose();delete stage.dataset.render;const img=node('img');img.alt='Prévia estática do personagem padrão';canvas.replaceChildren(img);const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},reset(){},lighting(){}};select(preset);motionState();$('viewer-hint').textContent='Prévia estática · jogos e salvamento funcionam sem 3D';for(const id of ['face-focus','reset-view','motion','wave','house-toggle','world-view'])$(id).disabled=true}
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer.setAnimationLoop(null);delete stage.dataset.render;hideLandPins();if(page==='explore'){exploreMode='map';app.dataset.exploreMode='map';$('explore-mode-label').textContent='MAPA 2D · 3D INDISPONÍVEL';mapLast=performance.now();mapFrame=requestAnimationFrame(drawMapFrame)}toast('O 3D foi interrompido. Recarregue o Vesti para recuperar a prévia.')});
+ }catch(error){console.warn('Vesti Studio 3D indisponível:',error);renderer?.dispose();delete stage.dataset.render;hideLandPins();const img=node('img');img.alt='Prévia estática do personagem padrão';canvas.replaceChildren(img);const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},reset(){},lighting(){}};select(preset);motionState();$('viewer-hint').textContent='Prévia estática · jogos e salvamento funcionam sem 3D';for(const id of ['face-focus','reset-view','motion','wave','house-toggle','world-view'])$(id).disabled=true}
 }
 function lockAndReload(){if(sessionLocked)return;if($('friend-chat').open)$('friend-chat').close();stopOnline();sessionLocked=true;autosave.close();rememberGuest(false);store.close();if(store!==guest)guest.close();document.body.style.visibility='hidden';location.replace(new URL('./',location.href).href)}
 if(cloud.configured)cloud.client?.auth.onAuthStateChange((event,session)=>{
