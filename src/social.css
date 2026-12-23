@@ -188,3 +188,52 @@
 #app[data-page=explore][data-explore-mode=map] #explore-map{inset:0;width:100%;height:100%}
 #app[data-page=explore][data-explore-mode=map] .stage :is(.scene-sky,.scene-haze){display:none!important}
 #app[data-page=explore][data-explore-mode=map] .stage:is([data-weather=rain],[data-weather=storm],[data-weather=snow]) #weather-fx{display:block!important;z-index:4}
+
+/* Arcade: full-screen gameplay uses the same park renderer and controls. */
+.arcade-title{font-size:15px;margin:18px 0 10px;color:#e1f0e8}
+.mission-list{display:grid;gap:10px}
+.mission-card{display:grid;grid-template-columns:76px minmax(0,1fr);gap:11px;align-items:center;padding:12px;border:1px solid #a5e6cb29;border-radius:15px;background:#ffffff05}
+.mission-art{height:76px;border-radius:12px;display:grid;place-items:center;font-size:43px;font-weight:750;color:#acf9ee;text-shadow:0 2px 20px #9af5e48a;background:radial-gradient(ellipse at 50% 77%,#4b9c8c,#203e48 72%)}
+.mission-card[data-mode=circuit] .mission-art{color:#ffde8d;text-shadow:0 2px 20px #e7b85b8a;background:radial-gradient(ellipse at 50% 77%,#976a44,#394148 72%)}
+.mission-card[data-mode=garden] .mission-art{color:#ffbdc0;text-shadow:0 2px 20px #f2a5af8a;background:radial-gradient(ellipse at 50% 77%,#538856,#294236 72%)}
+.mission-card h3{font-size:15px;margin-bottom:4px}
+.mission-card-info p{font-size:12px;line-height:1.4;color:#c4d7cf}
+.mission-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:10px;font-weight:650;color:#f7ddaa}
+.mission-meta span{padding:4px 6px;border-radius:6px;background:#ffffff0b}
+.mission-card .mission-record{font-size:11px;color:#a5e6cb;margin-top:6px}
+.mission-card .game-primary{grid-column:1/-1;margin:0;min-height:42px}
+.classic-game{margin:17px 0}.classic-inner{padding-top:12px}
+#explore-overlay:focus{outline:none}
+#explore-overlay{justify-content:flex-start!important}
+.explore-bottom{margin-top:auto}
+.mission-hud{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:0 24px;pointer-events:none}
+.mission-info{width:min(370px,calc(100% - 134px));min-width:0;padding:13px;background:#132e32d9;border:1px solid #a5e6cb55;box-shadow:0 5px 20px #132b3255;border-radius:15px;color:#eaf6ee}
+.mission-stats{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px;font-variant-numeric:tabular-nums}
+#mission-time{color:#ffe0a0;font-weight:750;font-size:17px}#mission-time.urgent{color:#ffab98}
+#mission-progress{width:100%;height:8px;accent-color:#a5e6cb;margin:9px 0 5px;display:block}
+#mission-instruction{font-size:12px;line-height:1.4}
+#mission-near{font-size:11px;color:#ffdfa1;margin-top:4px;font-weight:650;min-height:16px}
+#mission-pause{pointer-events:auto;font-size:11px;min-height:36px;padding:7px 11px;margin-top:6px}
+#mission-radar{width:124px;height:124px;border:1px solid #a5e6cb66;border-radius:13px;box-shadow:0 5px 20px #132b3255;opacity:.96}
+#mission-action{pointer-events:auto;min-height:46px;min-width:110px;flex-basis:100%;font-size:15px;box-shadow:0 5px 15px #0f242e66}
+#mission-action:disabled{opacity:.68;background:#263f3d;color:#d2e1dc;box-shadow:none}
+.mission-finish{position:absolute;inset:0;z-index:12;display:grid;place-items:center;background:#102126a6;pointer-events:auto;padding:18px;overflow:auto}
+.mission-finish-card{width:min(100%,350px);border-radius:22px;border:1px solid #a5e6cb60;padding:25px;background:#172f33;box-shadow:0 20px 80px #07161691;display:grid;gap:13px;text-align:center}
+.mission-result-mark{font-size:42px;color:#f5d58a;line-height:1}
+.mission-finish-card h2{font-size:25px}.mission-finish-card p{font-size:14px;color:#c7dcd1}
+#mission-result-reward{font-size:18px;color:#f5d58a}#mission-result-save{margin:0;font-size:11px}
+.mission-finish-card button{min-height:45px}
+@media(max-width:760px){
+ .mission-hud{padding:0 12px;gap:8px}
+ .mission-info{width:min(360px,calc(100% - 97px));padding:10px}
+ #mission-radar{width:88px;height:88px}
+ .mission-stats{font-size:12px}#mission-time{font-size:14px}
+ #mission-instruction{font-size:11px}#mission-near{font-size:10px}
+ #explore-overlay:has(#mission-hud:not([hidden])) .explore-header{padding-bottom:9px}
+ .mission-card{grid-template-columns:64px minmax(0,1fr);gap:10px}
+ .mission-art{height:66px;font-size:36px}
+ .mission-card h3{font-size:15px}
+ .mission-finish-card{padding:20px}
+}
+@media(max-width:370px){.mission-hud{gap:6px;padding:0 8px}.mission-info{width:calc(100% - 80px)}#mission-radar{width:74px;height:74px}.explore-title h2{font-size:14px}.mission-finish-card h2{font-size:22px}}
+@media(max-height:500px) and (orientation:landscape){.mission-hud{position:absolute;top:68px;left:0;right:0}.mission-info{max-width:235px;padding:8px}.mission-info p{font-size:10px}#mission-radar{width:86px;height:86px}.explore-joystick{width:100px;height:100px}.joystick-knob{width:39px;height:39px}.mission-finish-card{gap:7px;padding:12px}.mission-result-mark{font-size:26px}.mission-finish-card h2{font-size:20px}}

@@ -1,6 +1,7 @@
 import {PARK_OBSTACLES,PARK_BOUNDS} from './explore-motion.js?v=23';
 import {newOrbit,orbitPosition} from './orbit-camera.js?v=23';
 import {createSceneWeather} from './scene-weather.js?v=24';
+import {createMissionScene,drawMissionTargets} from './mission-scene.js?v=25';
 // Original compact park: shared geometry and low-poly props for phones.
 export function createExplorePark(THREE){
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(44,1,.1,80);
@@ -59,10 +60,10 @@ export function createExplorePark(THREE){
   camera.position.set(p.x,Math.max(.50,p.y),p.z);camera.lookAt(target);
   shadow.position.x=state.x;shadow.position.z=state.z;
  }
- return {scene,camera,follow,atmosphere};
+ return {scene,camera,follow,atmosphere,missions:createMissionScene(THREE,scene)};
 }
 // Same physics in a lightweight top-down map for devices that can't render WebGL.
-export function paintExploreMap(canvas,state,orbit=newOrbit(),environment={}){
+export function paintExploreMap(canvas,state,orbit=newOrbit(),environment={},mission=null){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const ratio=Math.min(globalThis.devicePixelRatio||1,1.8),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}
@@ -75,6 +76,7 @@ export function paintExploreMap(canvas,state,orbit=newOrbit(),environment={}){
  const dot=(px,pz,r,c)=>{ctx.beginPath();ctx.arc(x(px),z(pz),r*unit,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()};
  dot(0,0,2.25,'#ddd0ae');
  for(const o of PARK_OBSTACLES){if(o.kind==='pond'){dot(o.x,o.z,o.r+.16,'#d9cfa0');dot(o.x,o.z,o.r,'#65b7cb')}else if(o.kind==='tree'){dot(o.x,o.z,.82,'#356e52');dot(o.x-.2,o.z-.17,.5,'#599575')}else if(o.kind==='bench'){ctx.fillStyle='#946945';ctx.fillRect(x(o.x-.82),z(o.z-.23),1.64*unit,.46*unit)}else dot(o.x,o.z,o.r*.66,'#8b9992')}
+ drawMissionTargets(ctx,mission,x,z,unit);
  dot(state.x,state.z,.48,'#203d46');dot(state.x,state.z,.31,'#f4d899');
  ctx.beginPath();ctx.moveTo(x(state.x),z(state.z));ctx.lineTo(x(state.x+Math.sin(state.yaw)*.64),z(state.z+Math.cos(state.yaw)*.64));ctx.strokeStyle='#fff5d9';ctx.lineWidth=3;ctx.stroke();ctx.restore();
  const tint=environment.phase==='night'?'rgba(23,40,85,.42)':environment.weather==='storm'?'rgba(50,65,80,.25)':environment.weather==='fog'?'rgba(205,221,223,.28)':environment.phase==='dawn'||environment.phase==='dusk'?'rgba(202,117,70,.19)':environment.weather==='rain'||environment.weather==='cloudy'?'rgba(60,77,91,.14)':null;

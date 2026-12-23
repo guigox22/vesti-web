@@ -2,17 +2,19 @@ import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=1
 import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=16';
 import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=15';
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
-import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=21';
+import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=25';
 import {verifiedAppearance} from './look-snapshot.js?v=16';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=21';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=25';
 import {environmentFor,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
-import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=21';
-import {normalizeWorld,PET_COATS} from './world-state.js?v=21';
-import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,buyItem,toggleItem,levelInfo,achievements,SHOP,BOARD_SIZE,CRYSTALS} from './progression.js?v=21';
+import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=25';
+import {normalizeWorld,PET_COATS} from './world-state.js?v=25';
+import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,awardMission,buyItem,toggleItem,levelInfo,achievements,SHOP,BOARD_SIZE,CRYSTALS} from './progression.js?v=25';
 import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=23';
 import {connectExploreInput} from './explore-input.js?v=23';
-import {paintExploreMap} from './explore-park.js?v=24';
+import {paintExploreMap} from './explore-park.js?v=25';
+import {MISSIONS,createMission,stepMission,missionReward,nearestTarget,targetRadius,timeLabel} from './minigames.js?v=25';
+import {paintMissionRadar} from './mission-scene.js?v=25';
 import {createSceneWeather,cabinRainFloor} from './scene-weather.js?v=24';
 import {newOrbit,rotateOrbit,zoomOrbit,orbitPosition,frameDistance,cameraRelative,connectOrbitGestures,sceneViewport} from './orbit-camera.js?v=24';
 import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=18';
@@ -24,7 +26,7 @@ let entered=false,googleProfile=null,googleLoad=null;
 const guestChoice=()=>{try{return sessionStorage.getItem(GUEST_SESSION_KEY)==='yes'}catch{return false}};
 function rememberGuest(value){try{if(value)sessionStorage.setItem(GUEST_SESSION_KEY,'yes');else sessionStorage.removeItem(GUEST_SESSION_KEY)}catch{}}
 let {preset,customizations,bodyByPreset,world}=loadAvatarWorkspace(store.state);
-let round=null,gameTab='play';
+let round=null,gameTab='play',mission=null,missionPaused=false,watering=0,radarElapsed=0,missionSettlement=null;
 const defaultExploreOrbit=()=>newOrbit({pitch:.53});
 let exploreOrbit=defaultExploreOrbit(),wideView=false;
 let walker=newWalker(),exploreReturn='home',exploreMode='map',mapFrame=0,mapLast=0;
@@ -49,7 +51,7 @@ function updateSaveUI(){
  if(autosave.error)status.title=autosave.error.message;else status.removeAttribute('title');
  const save=$('save-character');if(save){save.textContent=state==='saving'?'Salvando…':state==='error'?'Tentar salvar':state==='blocked'?'Recarregar para sincronizar':'Salvar personagem'+(autosave.dirty?' •':'');save.disabled=store.readOnly||state==='saving'||leaving;save.onclick=state==='blocked'?reloadAccount:saveCharacter}
  if(page==='games'&&state==='blocked')for(const control of content.querySelectorAll('.game-tile,.game-primary,.shop-item button,.game-controls button'))control.disabled=true;
- for(const id of ['account-save-status','studio-save-status','game-save-status']){const indicator=$(id);if(indicator){indicator.textContent=status.textContent;indicator.dataset.state=state}}
+ for(const id of ['account-save-status','studio-save-status','game-save-status','mission-result-save']){const indicator=$(id);if(indicator){indicator.textContent=status.textContent;indicator.dataset.state=state}}
 }
 const appearance=()=>({preset,...body(),manual:sanitizeCustomization(preset,config())});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'),compact=matchMedia('(max-width:760px)');
@@ -60,34 +62,104 @@ function heading(parent,label,description){const div=node('div','empty');div.app
 function setDirty(){autosave.mark();apply()}
 function apply(){viewer?.apply(config(),body());$('avatar-title').textContent='Vesti Studio · '+models[preset]}
 function changeModel(id){if(preset===id)return;preset=id;autosave.mark();focused=false;wideView=false;syncWide();$('face-focus').textContent='Ver rosto';viewer?.select(id);apply();renderPanel()}
-function advanceExplorer(dt){
- walker=stepWalker(walker,cameraRelative(exploreControls.input.read(dt),exploreOrbit.yaw),dt);
- const status=walker.moving?'Caminhando':'Parado';
+function updateMissionHUD(force=false,dt=0){
+ if(!mission)return;
+ const def=MISSIONS[mission.mode],near=nearestTarget(mission,walker);
+ const text=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value};
+ text('mission-count',mission.count+' / '+def.goal+' '+def.unit);
+ text('mission-time',def.seconds===null?'Sem limite':timeLabel(def.seconds-mission.elapsed));
+ $('mission-time').classList.toggle('urgent',def.seconds!==null&&def.seconds-mission.elapsed<12);
+ if($('mission-progress').max!==def.goal)$('mission-progress').max=def.goal;if($('mission-progress').value!==mission.count)$('mission-progress').value=mission.count;
+ text('mission-instruction',missionPaused?'Jogo pausado. Retome quando quiser.':def.instruction);
+ text('mission-near',mission.finished?'':near?(near.distance<=targetRadius(mission.mode)?'Objetivo ao alcance!':'Próximo objetivo · '+Math.ceil(near.distance)+' m'):'');
+ text('mission-pause',missionPaused?'▶ Retomar':'Ⅱ Pausar');$('mission-pause').setAttribute('aria-pressed',String(missionPaused));
+ const action=$('mission-action');action.hidden=mission.mode!=='garden';action.disabled=missionPaused||mission.finished||watering>0||!economyReady()||!near||near.distance>targetRadius(mission.mode);
+ radarElapsed+=dt;if(force||radarElapsed>=.10){paintMissionRadar($('mission-radar'),mission,walker,exploreOrbit.yaw);radarElapsed=0}
+}
+function showMission(){
+ const hud=$('mission-hud');hud.hidden=!mission;$('mission-finish').hidden=true;$('mission-action').hidden=mission?.mode!=='garden';
+ $('explore-title').textContent=mission?MISSIONS[mission.mode].title:'Parque Vesti';
+ $('explore-reset').textContent=mission?'↻ Recomeçar':'↻ Reiniciar';
+ $('explore-reset').title=mission?'Recomeçar sem recompensa pela partida atual':'Retorna ao ponto inicial';
+ if(mission){missionPaused=false;watering=0;missionSettlement=null;updateMissionHUD(true)}
+}
+function launchMission(mode){
+ if(!economyReady()){toast('O salvamento precisa estar disponível para jogar.');return}
+ mission=createMission(mode,crypto.randomUUID());navigate('explore');
+}
+function settleMission(){
+ if(!mission?.finished||missionSettlement?.id===mission.id)return;
+ missionSettlement={id:mission.id,accepted:economyReady()};
+ if(missionSettlement.accepted)saveGameProgress(awardMission(gameProgress(),mission));
+}
+function finishMission(){
+ if(!mission?.finished||!$('mission-finish').hidden)return;
+ settleMission();
+ exploreControls.clear();missionPaused=false;
+ const reward=missionReward(mission),def=MISSIONS[mission.mode],canSave=missionSettlement.accepted;
+ $('mission-result-icon').textContent=mission.success?'✦':'◇';
+ $('mission-result-title').textContent=mission.success?'Missão concluída!':'Tempo esgotado';
+ $('mission-result-detail').textContent=mission.count+' de '+def.goal+' '+def.unit+(def.seconds===null?'':' · '+timeLabel(mission.elapsed));
+ $('mission-result-reward').textContent=canSave?'+'+reward.coins+' moedas · +'+reward.xp+' XP':'Recompensa indisponível';
+ $('mission-finish').hidden=false;updateSaveUI();
+ if(!canSave)$('mission-result-save').textContent='Não foi possível registrar o resultado nesta sessão.';
+ $('mission-again').disabled=!economyReady();$('mission-result-title').focus({preventScroll:true});
+}
+function performMissionAction(){
+ if(!mission||mission.mode!=='garden'||missionPaused||mission.finished||watering>0||!economyReady())return;
+ const next=stepMission(mission,walker,0,{interact:true});if(next.count===mission.count)return;
+ const p=nearestTarget(mission,walker)?.target;
+ if(p)walker={...walker,yaw:Math.atan2(p.x-walker.x,p.z-walker.z),moving:false,blend:0};
+ mission=next;watering=.85;settleMission();exploreControls.clear();updateMissionHUD(true);
+}
+function advanceExplorer(dt,activeDelta=dt){
+ if(mission){
+  if(!economyReady()&&!mission.finished){missionPaused=true;updateMissionHUD(true,dt)}
+  if(!missionPaused)watering=Math.max(0,watering-activeDelta);
+ }
+ const stopped=mission&&(missionPaused||mission.finished||watering>0);
+ // Substep low-frame-rate devices so a timed challenge is not slowed
+ // disproportionately while collision checks stay at the original 50 ms limit.
+ let remaining=mission?activeDelta:dt;
+ while(remaining>1e-6){const slice=Math.min(.05,remaining);remaining-=slice;
+  walker=stepWalker(walker,stopped?{x:0,z:0}:cameraRelative(exploreControls.input.read(slice),exploreOrbit.yaw),slice,mission?{speed:MISSIONS[mission.mode].speed}:{});
+ }
+ if(mission){
+  if(!missionPaused&&!mission.finished)mission=stepMission(mission,walker,activeDelta);
+  updateMissionHUD(false,dt);
+  if(mission.finished&&watering===0)finishMission();
+ }
+ const status=watering>0?'Regando':missionPaused?'Pausado':walker.moving?'Caminhando':'Parado';
  if($('explore-status').textContent!==status)$('explore-status').textContent=status;
  return walker
 }
 function drawMapFrame(time){
  if(page!=='explore'||exploreMode!=='map')return;
- const dt=Math.min(.05,Math.max(0,(time-mapLast)/1000));mapLast=time;
- if(!document.hidden){advanceExplorer(dt);paintExploreMap($('explore-map'),walker,exploreOrbit,environment)}
+ const elapsed=Math.min(.25,Math.max(0,(time-mapLast)/1000)),dt=Math.min(.05,elapsed);mapLast=time;
+ if(!document.hidden){advanceExplorer(dt,elapsed);paintExploreMap($('explore-map'),walker,exploreOrbit,environment,mission)}
  mapFrame=requestAnimationFrame(drawMapFrame)
 }
-function resetExplorer(){walker=newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();$('explore-status').textContent='Parado';viewer?.resetExplore?.();if(exploreMode==='map')paintExploreMap($('explore-map'),walker,exploreOrbit,environment)}
+function resetExplorer(){
+ if(mission){if(!economyReady()){toast('Sincronize seu progresso antes de jogar.');return}mission=createMission(mission.mode,crypto.randomUUID());showMission()}
+ walker=newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();$('explore-status').textContent='Parado';viewer?.resetExplore?.();
+ if(mission){updateMissionHUD(true);$('explore-overlay').focus({preventScroll:true})}
+ if(exploreMode==='map')paintExploreMap($('explore-map'),walker,exploreOrbit,environment,mission)
+}
 function navigate(next){
  if(!entered)return;
  if(!['home','studio','styles','friends','account','pet','games','explore'].includes(next))next='home';
  if(next==='explore'&&page==='explore')return;
- if(page==='explore'){mapGestures.clear();exploreControls.clear();cancelAnimationFrame(mapFrame);viewer?.stopExplore?.();$('explore-overlay').hidden=true;delete app.dataset.exploreMode}
+ if(page==='explore'){mapGestures.clear();exploreControls.clear();cancelAnimationFrame(mapFrame);viewer?.stopExplore?.();$('explore-overlay').hidden=true;delete app.dataset.exploreMode;mission=null;missionPaused=false;watering=0;missionSettlement=null;$('mission-finish').hidden=true}
  if(next==='explore'){
   exploreReturn=page==='games'?'games':'home';walker=newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();
   try{exploreMode=viewer?.startExplore?.()?'3d':'map'}catch(error){console.warn('Exploração 3D indisponível:',error);viewer?.stopExplore?.();exploreMode='map'}
-  app.dataset.exploreMode=exploreMode;$('explore-mode-label').textContent=exploreMode==='3d'?'EXPLORAÇÃO 3D':'MAPA 2D · 3D INDISPONÍVEL';$('explore-overlay').hidden=false;$('explore-status').textContent='Parado';
+  app.dataset.exploreMode=exploreMode;$('explore-mode-label').textContent=exploreMode==='3d'?'EXPLORAÇÃO 3D':'MAPA 2D · 3D INDISPONÍVEL';$('explore-overlay').hidden=false;$('explore-status').textContent='Parado';showMission();
  }
  page=next;if(page==='studio'&&wideView){wideView=false;syncWide();viewer?.frame?.()}app.dataset.page=page;panel.hidden=page==='home'||page==='explore';
  for(const b of document.querySelectorAll('.scene-nav button')){if(b.dataset.page===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  $('pet-open').setAttribute('aria-pressed',String(page==='pet'));
  if(page==='explore'){
-  $('explore-exit').focus({preventScroll:true});
+  $('explore-overlay').focus({preventScroll:true});
   if(exploreMode==='map'){mapLast=performance.now();mapFrame=requestAnimationFrame(drawMapFrame)}
   else viewer?.resetExplore?.();
  }else if(page!=='home'){const labels={studio:'Personalizar',styles:'Meus estilos',friends:'Amigos',account:'Minha conta',pet:'Meu pet',games:'Jogos e loja'};$('panel-title').textContent=labels[page];$('panel-kicker').textContent=page==='games'?'VESTI JOGOS':'VESTI STUDIO';renderPanel()}
@@ -99,6 +171,15 @@ const mapGestures=connectOrbitGestures($('explore-map'),{active:()=>page==='expl
 $('explore-camera-reset').onclick=()=>{exploreOrbit=defaultExploreOrbit()};
 const exploreControls=connectExploreInput($('explore-overlay'),{active:()=>page==='explore',onExit:()=>navigate(exploreReturn),onReset:resetExplorer});
 $('explore-open').onclick=()=>navigate('explore');
+$('mission-action').onclick=performMissionAction;
+$('mission-pause').onclick=()=>{if(!mission||mission.finished)return;if(!economyReady()){toast('Sincronize o progresso antes de continuar.');return}missionPaused=!missionPaused;exploreControls.clear();updateMissionHUD(true)};
+$('mission-again').onclick=resetExplorer;
+$('mission-back').onclick=()=>navigate('games');
+window.addEventListener('blur',()=>{if(page==='explore'&&mission&&!mission.finished){missionPaused=true;exploreControls.clear();updateMissionHUD(true)}});
+window.addEventListener('keydown',e=>{
+ if(page!=='explore'||!mission||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.code==='KeyE'||(e.code==='Space'&&!e.target?.matches?.('button,input,select,textarea,[contenteditable=true]'))){e.preventDefault();performMissionAction()}
+});
 for(const b of document.querySelectorAll('.scene-nav button'))b.onclick=()=>navigate(b.dataset.page);
 $('open-studio').onclick=()=>navigate('studio');$('close-panel').onclick=()=>navigate('home');document.querySelector('.brand').onclick=e=>{e.preventDefault();navigate('home')};
 function syncWide(){ $('world-view').textContent=wideView?'Ver personagem':'Ver ambiente';$('world-view').setAttribute('aria-pressed',String(wideView)) }
@@ -328,7 +409,6 @@ function paintGameBoard(){
  }
 }
 function renderTrail(parent){
- const explore=node('div','park-entry');const details=node('div');details.append(node('h3','','Parque Vesti'),node('p','','Passeie livremente com seu personagem.'));explore.append(details,button('Passear',()=>navigate('explore'),'primary'));parent.append(explore);
  const header=node('section','trail-header');header.append(node('div','trail-art','✦'),node('h3','','Trilha dos Cristais'),node('p','','Explore o jardim, caminhe até os cristais e use suas recompensas para personalizar o Vesti.'));parent.append(header);
  if(!round||round.finished){
   if(round?.finished){
@@ -349,6 +429,23 @@ function renderTrail(parent){
   const b=button(symbol,()=>moveGame(directionTarget(round.position,dir)),'');b.setAttribute('aria-label',label);controls.append(b)
  }
  parent.append(controls);paintGameBoard();
+}
+function renderArcade(parent){
+ const explore=node('div','park-entry');const details=node('div');details.append(node('h3','','Parque Vesti'),node('p','','Passeie livremente com seu personagem.'));explore.append(details,button('Passear',()=>navigate('explore'),'primary'));parent.append(explore);
+ const title=node('h3','arcade-title','Desafios do parque');parent.append(title);
+ const progress=gameProgress(),list=node('div','mission-list');
+ for(const [mode,def] of Object.entries(MISSIONS)){
+  const card=node('article','mission-card');card.dataset.mode=mode;
+  const art=node('div','mission-art',def.icon);art.setAttribute('aria-hidden','true');
+  const details=node('div','mission-card-info');
+  details.append(node('h3','',def.title),node('p','',def.description));
+  const meta=node('div','mission-meta');meta.append(node('span','',def.seconds?timeLabel(def.seconds):'Sem limite'),node('span','', 'Até '+def.maxCoins+' moedas'));details.append(meta);
+  const record=progress.missions[mode];if(record.plays){const info=record.bestTime?'Recorde: '+timeLabel(record.bestTime/1000):'Melhor: '+record.best+'/'+def.goal;details.append(node('p','mission-record',info+' · '+record.wins+' vitórias'))}
+  const play=button('Jogar',()=>launchMission(mode),'primary game-primary');play.disabled=!economyReady();
+  card.append(art,details,play);list.append(card);
+ }
+ parent.append(list);
+ const classic=node('details','classic-game');classic.open=Boolean(round);classic.append(node('summary','','Trilha clássica · jogo de tabuleiro'));const inner=node('div','classic-inner');renderTrail(inner);classic.append(inner);parent.append(classic);
 }
 function renderGameShop(parent){
  const progress=gameProgress();
@@ -377,9 +474,9 @@ function renderGameAchievements(parent){
 function renderGames(){
  gameSummary(content);
  const tabs=node('div','tabs game-tabs');
- for(const [id,label] of [['play','Explorar'],['shop','Loja'],['achievements','Conquistas']])tabs.append(button(label,()=>{gameTab=id;renderPanel()},'',gameTab===id));
+ for(const [id,label] of [['play','Minigames'],['shop','Loja'],['achievements','Conquistas']])tabs.append(button(label,()=>{gameTab=id;renderPanel()},'',gameTab===id));
  content.append(tabs);
- if(gameTab==='shop')renderGameShop(content);else if(gameTab==='achievements')renderGameAchievements(content);else renderTrail(content);
+ if(gameTab==='shop')renderGameShop(content);else if(gameTab==='achievements')renderGameAchievements(content);else renderArcade(content);
  const status=node('p','note game-save');status.id='game-save-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');content.append(status);
  const sync=button('Sincronizar progresso',async()=>{if(autosave.status==='blocked'){await reloadAccount();return}const saved=await autosave.settle();toast(saved?'Progresso salvo.':'Não foi possível salvar. Tente novamente.');if(page==='games')renderPanel(true)},'account-button');sync.disabled=store.readOnly;content.append(sync);updateSaveUI();
 }
@@ -394,7 +491,7 @@ $('weather').onclick=refreshWeather;
 async function initializeViewer(){
  const canvas=$('viewer');let root=null,renderer,scene,camera,gestures,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace;
  try{
-  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=22'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=23'),import('./explore-park.js?v=24'),import('./studio-walk-rig.js?v=22')]);
+  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=22'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=23'),import('./explore-park.js?v=25'),import('./studio-walk-rig.js?v=22')]);
   renderer=new THREE.WebGLRenderer({alpha:false,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
   const el=renderer.domElement;el.tabIndex=0;const homeLabel='Arraste para girar a câmera; pinça ou roda para aproximar. Use setas e teclas + e - quando a câmera estiver em foco.';el.setAttribute('aria-label',homeLabel);canvas.replaceChildren(el);
   // One scene and one perspective camera: all objects occlude and move
@@ -451,12 +548,13 @@ async function initializeViewer(){
   let lastPose;
   function doApply(c,b){if(!root)return;variant.setVestiVariants(root,c);variant.setVestiColors(root,c.colors);model.applyStylizedAppearance(root,c);root.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);if(lastPose!==b.animation){lastPose=b.animation;idle?.reset();variant.setVestiPose(root,b.animation==='vesti_pose')}if(prismPin){prismPin.position.z=['puffer','coat','parka','hoodie'].includes(c.top)?.205:.164;prismPin.visible=world.progress.equipped.includes('prismPin')}fit()}
   function stopExplore(){
+   park?.missions.reset();
    if(exploreRoot){park?.scene.remove(exploreRoot);exploreRig?.dispose();model.releaseStylizedAvatar(exploreRoot);exploreRoot=null;exploreRig=null;exploreFace=null}
    gestures.clear();el.setAttribute('aria-label',homeLabel);
   }
   function startExplore(){
    stopExplore();
-   if(!park)park=createExplorePark(THREE);park.atmosphere.set(environment);
+   if(!park)park=createExplorePark(THREE);park.atmosphere.set(environment);park.missions.update(mission,0,reduced.matches);
    // A separate copy preserves the studio pose, camera, and world. Only the
    // chosen visible outfit is rigged, avoiding skinning unused clothes.
    exploreRoot=model.createStylizedAvatar(preset);variant.prepareVesti(exploreRoot);
@@ -471,19 +569,21 @@ async function initializeViewer(){
   }
   function resetExplore(){
    if(!exploreRoot||!park)return;exploreRoot.position.set(walker.x,0,walker.z);exploreRoot.rotation.y=walker.yaw;
-   exploreRig.apply(walkAngles(0,0));park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit)
+   exploreRig.apply(walkAngles(0,0));park.missions.update(mission,0,reduced.matches);park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit)
   }
   lighting=env=>{atmosphere.set(env,world.place==='indoor');park?.atmosphere.set(env)};
   viewer={startExplore,stopExplore,resetExplore,select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:()=>{homeOrbit=newOrbit({pitch:focused?0:.13});fit()},reset:resetHome,frame:resetHome,lighting,world:value=>{worldScene.apply(value);shadow.position.y=.026;worldScene.view(camera);if(prismPin)prismPin.visible=value.progress.equipped.includes('prismPin')},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
   stage.dataset.render='3d';wideView=world.place==='indoor';syncWide();
   select(preset);apply();applyWorld();motionState();resize();new ResizeObserver(resize).observe(canvas);
   let last=performance.now();renderer.setAnimationLoop(time=>{
-   const dt=Math.min(.05,Math.max(0,(time-last)/1000));last=time;
+   const elapsed=Math.min(.25,Math.max(0,(time-last)/1000)),dt=Math.min(.05,elapsed);last=time;
    if(document.hidden||!canvas.clientWidth||(page==='games'&&compact.matches))return;
    if(page==='explore'){
     if(exploreMode!=='3d'||!exploreRoot)return;
-    const state=advanceExplorer(dt),p=walkAngles(state.phase,state.blend,reduced.matches,['skirt','midiskirt'].includes(config().bottom));
+    const state=advanceExplorer(dt,elapsed),p=walkAngles(state.phase,state.blend,reduced.matches,['skirt','midiskirt'].includes(config().bottom));
+    if(watering>0&&!reduced.matches){const bend=Math.sin(Math.PI*Math.min(1,watering/.85));p.armR=-.8*bend;p.lean=.15*bend}
     exploreRoot.position.set(state.x,p.bob,state.z);exploreRoot.rotation.y=state.yaw;exploreRig.apply(p);
+    park.missions.update(mission,missionPaused?0:dt,reduced.matches);
     if(!reduced.matches)exploreFace?.update(dt);
     park.follow(state,camera.aspect,dt,false,reduced.matches,exploreOrbit);
     park.atmosphere.update(reduced.matches||paused?0:dt,park.camera);renderer.setClearColor(park.scene.background,1);renderer.clear();renderer.render(park.scene,park.camera);return
@@ -501,5 +601,5 @@ if(cloud.configured)cloud.client?.auth.onAuthStateChange((event,session)=>{
  if(changed||signedOut||signedIn)lockAndReload()
 });
 showEntry();
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&entered&&!sessionLocked&&autosave.dirty)void autosave.flush()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(page==='explore'&&mission&&!mission.finished){missionPaused=true;exploreControls.clear();updateMissionHUD(true)}if(entered&&!sessionLocked&&autosave.dirty)void autosave.flush()}});
 window.addEventListener('beforeunload',e=>{if(!sessionLocked&&(autosave.dirty||writes)){e.preventDefault();e.returnValue=''}});

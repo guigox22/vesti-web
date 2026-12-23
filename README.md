@@ -360,3 +360,15 @@ O login de perfil acima sozinho não protege dados nem cria contas persistentes.
 
 ### Compatibilidade WebGL
 Se o navegador não conseguir criar um contexto WebGL, o app continua funcionando com prévia estática do avatar padrão, controles de configuração e salvamento local. As mudanças não são exibidas nessa prévia; a renderização e customização visual exigem WebGL.
+
+### Vesti 0.25.0 — minigames com o personagem
+
+Na aba Jogos > Minigames, o próprio personagem Studio, com suas roupas atuais, participa em três atividades dentro do Parque Vesti:
+
+- **Caça aos Cristais:** seis cristais distribuídos aleatoriamente em pontos caminháveis; 80 segundos, coleta por proximidade, até 58 moedas e 92 XP.
+- **Circuito Vesti:** sete portais em ordem, caminhada mais rápida, limite de 55 segundos; até 65 moedas e 95 XP, de acordo com o tempo. Pontuação apenas ao completar o circuito.
+- **Jardim em Flor:** quatro canteiros, sem limite de tempo; aproxime-se e use Regar (E ou Espaço). As plantas crescem e florescem, com efeito de rega e movimento do avatar; 44 moedas e 65 XP na conclusão.
+
+Joystick + câmera livre, WASD/setas, minimapa orientado pela câmera, pausa, reinício e resultado. A aba em segundo plano pausa a missão. O mapa 2D de emergência usa as mesmas coordenadas, obstáculos e regras. Passeio livre e tabuleiro clássico continuam disponíveis. Todos os jogos usam a mesma carteira, XP, loja e conquistas; recordes pessoais e vitórias são salvos em `avatarSettings.world.progress.missions` pela fila de autosave com revisão já existente. Contas antigas recebem valores padrão sem perder itens ou moedas. Não é necessário migrar a tabela Supabase. Partidas em andamento não são persistidas; não há multijogador ou ranking público. A economia ainda é um protótipo client-side, não uma autoridade antifraude; validação server-side é necessária antes de oferecer trocas entre contas ou objetos com valor real.
+
+Testes: `npm test` + `python tests/check_vesti.py`. O teste de geometria real usa Three r170 quando disponível, assim como os testes de exploração anteriores.
