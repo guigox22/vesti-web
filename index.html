@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#142029">
 <title>Vesti — Seu mundo, seu estilo</title>
-<link rel="stylesheet" href="src/social.css?v=26">
+<link rel="stylesheet" href="src/social.css?v=27">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -54,6 +54,7 @@
 <canvas id="explore-map" aria-label="Mapa acessível do Parque Vesti"></canvas>
  <section id="explore-overlay" aria-label="Controles do Parque Vesti" tabindex="-1" hidden>
   <header class="explore-header"><button type="button" class="glass" id="explore-exit">← Voltar</button><div class="explore-title"><small id="explore-mode-label">EXPLORAÇÃO 3D</small><h2 id="explore-title">Parque Vesti</h2></div><button type="button" class="glass" id="explore-reset" title="Retornar ao ponto inicial">↻ Reiniciar</button></header>
+  <div id="online-hud" class="online-hud" hidden><strong id="online-status" role="status">Conectando…</strong><p id="online-target"></p><button type="button" class="glass" id="online-chat">Bate-papo</button></div>
   <div id="mission-hud" class="mission-hud" hidden>
    <div class="mission-info"><div class="mission-stats"><strong id="mission-count"></strong><span id="mission-time"></span></div><progress id="mission-progress" max="1" value="0" aria-label="Progresso da missão"></progress><p id="mission-instruction"></p><p id="mission-near" aria-live="off"></p><div id="fish-timing" class="fish-timing" hidden><div class="fish-track" role="meter" aria-label="Tempo da pesca" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fish-window"></i><b id="fish-marker"></b></div><p id="fish-feedback"></p></div><button type="button" class="glass" id="mission-pause" aria-pressed="false">Ⅱ Pausar</button></div>
    <canvas id="mission-radar" width="160" height="160" aria-label="Minimapa: ponto branco é o personagem, pontos coloridos são objetivos"></canvas>
@@ -64,7 +65,7 @@
   <div class="explore-bottom"><div class="explore-control-box">
     <div id="explore-joystick" class="explore-joystick" role="group" aria-label="Joystick analógico de movimento"><span class="joystick-ring" aria-hidden="true"></span><span class="joystick-knob" aria-hidden="true"></span></div>
     <p class="explore-keyboard">WASD ou joystick</p><p class="explore-touch">Mova o joystick</p>
-   </div><div class="explore-tip"><button type="button" class="primary" id="mission-action" hidden>Regar</button><button type="button" class="glass" id="explore-camera-reset" aria-label="Centralizar câmera">↻ Câmera</button><span id="explore-status" role="status">Parado</span><p>Arraste a tela para girar a câmera.</p></div></div>
+   </div><div class="explore-tip"><button type="button" class="primary" id="online-wave" hidden>Acenar</button><button type="button" class="primary" id="mission-action" hidden>Regar</button><button type="button" class="glass" id="explore-camera-reset" aria-label="Centralizar câmera">↻ Câmera</button><span id="explore-status" role="status">Parado</span><p>Arraste a tela para girar a câmera.</p></div></div>
  </section>
 </section>
 <aside id="panel" hidden>
@@ -78,7 +79,8 @@
  <p id="account-import-status" class="note" role="status" aria-live="polite"></p>
  <div class="dialog-actions"><button type="button" id="new-account-character">Começar do zero</button><button class="primary" type="button" id="import-local-character">Importar personagens</button></div>
 </dialog>
+<dialog id="friend-chat" class="friend-chat" aria-labelledby="chat-title"><header class="chat-header"><div><small>BATE-PAPO PRIVADO</small><h2 id="chat-title">Amigos</h2></div><button type="button" id="chat-close" aria-label="Fechar conversa">×</button></header><label class="field">Conversar com<select id="chat-friend"></select></label><div id="chat-messages" class="chat-messages" role="log" aria-label="Mensagens"></div><p id="chat-status" class="note" role="status"></p><form id="chat-form" class="chat-form"><input id="chat-input" maxlength="300" required placeholder="Escreva uma mensagem" aria-label="Mensagem" autocomplete="off"><button class="primary" id="chat-send" type="submit">Enviar</button></form></dialog>
 <dialog id="style-dialog"><form id="style-form"><h2>Salvar estilo</h2><label>Nome do estilo<input id="style-name" required maxlength="100" placeholder="Ex.: Streetwear"></label><div class="dialog-actions"><button type="button" id="cancel-style">Cancelar</button><button class="primary" type="submit">Salvar</button></div></form></dialog>
 </main>
-<script type="module" src="src/social-app.js?v=26"></script>
+<script type="module" src="src/social-app.js?v=27"></script>
 </body></html>

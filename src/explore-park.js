@@ -63,7 +63,7 @@ export function createExplorePark(THREE){
  return {scene,camera,follow,atmosphere,missions:createMissionScene(THREE,scene)};
 }
 // Same physics in a lightweight top-down map for devices that can't render WebGL.
-export function paintExploreMap(canvas,state,orbit=newOrbit(),environment={},mission=null){
+export function paintExploreMap(canvas,state,orbit=newOrbit(),environment={},mission=null,peers=[],findFriend=null){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const ratio=Math.min(globalThis.devicePixelRatio||1,1.8),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}
@@ -77,9 +77,14 @@ export function paintExploreMap(canvas,state,orbit=newOrbit(),environment={},mis
  dot(0,0,2.25,'#ddd0ae');
  for(const o of PARK_OBSTACLES){if(o.kind==='pond'){dot(o.x,o.z,o.r+.16,'#d9cfa0');dot(o.x,o.z,o.r,'#65b7cb')}else if(o.kind==='tree'){dot(o.x,o.z,.82,'#356e52');dot(o.x-.2,o.z-.17,.5,'#599575')}else if(o.kind==='bench'){ctx.fillStyle='#946945';ctx.fillRect(x(o.x-.82),z(o.z-.23),1.64*unit,.46*unit)}else dot(o.x,o.z,o.r*.66,'#8b9992')}
  drawMissionTargets(ctx,mission,x,z,unit);
+ for(const p of peers){dot(p.x,p.z,.46,p.code===findFriend?'#ffda75':'#133e46');dot(p.x,p.z,.31,'#a5e6cb')}
+
  dot(state.x,state.z,.48,'#203d46');dot(state.x,state.z,.31,'#f4d899');
  ctx.beginPath();ctx.moveTo(x(state.x),z(state.z));ctx.lineTo(x(state.x+Math.sin(state.yaw)*.64),z(state.z+Math.cos(state.yaw)*.64));ctx.strokeStyle='#fff5d9';ctx.lineWidth=3;ctx.stroke();ctx.restore();
  const tint=environment.phase==='night'?'rgba(23,40,85,.42)':environment.weather==='storm'?'rgba(50,65,80,.25)':environment.weather==='fog'?'rgba(205,221,223,.28)':environment.phase==='dawn'||environment.phase==='dusk'?'rgba(202,117,70,.19)':environment.weather==='rain'||environment.weather==='cloudy'?'rgba(60,77,91,.14)':null;
  if(tint){ctx.fillStyle=tint;ctx.fillRect(0,0,w,h)}
+ for(const p of peers){const dx=p.x*unit,dz=p.z*unit,px=cx+dx*Math.cos(orbit.yaw)-dz*Math.sin(orbit.yaw),pz=cy+dx*Math.sin(orbit.yaw)+dz*Math.cos(orbit.yaw);
+  ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#152c34';ctx.strokeText(p.nickname,px,pz-12);ctx.fillStyle=p.code===findFriend?'#ffda75':'#dcfff5';ctx.fillText(p.nickname,px,pz-12)}
+
 
 }
