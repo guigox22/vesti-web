@@ -41,14 +41,21 @@ export function walkAngles(phase,blend,reduced=false,narrow=false){
 }
 const KEYS=Object.freeze({ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'});
 const DIR=Object.freeze({up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]});
+export function joystickVector(dx,dy,radius,dead=.12){
+ if(!Number.isFinite(dx)||!Number.isFinite(dy)||!Number.isFinite(radius)||radius<=0)return {x:0,z:0,knobX:0,knobY:0};
+ const length=Math.hypot(dx,dy),r=Math.min(1,length/radius),factor=length?Math.max(0,(r-dead)/(1-dead))/length:0;
+ const knob=length?Math.min(1,radius/length):0;
+ return {x:dx*factor,z:dy*factor,knobX:dx*knob,knobY:dy*knob};
+}
 export function createMovementInput(){
- const held=new Map(),pulses=new Map();
+ const held=new Map(),pulses=new Map(),analog=new Map();
  return {
   press(source,direction){if(Object.hasOwn(DIR,direction))held.set(source,direction)},
-  release(source){held.delete(source)},
+  release(source){held.delete(source);analog.delete(source)},
+  vector(source,x,z){if(Number.isFinite(x)&&Number.isFinite(z)){const len=Math.max(1,Math.hypot(x,z));analog.set(source,{x:x/len,z:z/len})}},
   pulse(direction){if(Object.hasOwn(DIR,direction))pulses.set(direction,.15)},
-  clear(){held.clear();pulses.clear()},
-  read(delta){const active=new Set([...held.values(),...pulses.keys()]);let x=0,z=0;for(const d of active){x+=DIR[d][0];z+=DIR[d][1]}for(const [d,t] of pulses){if(t<=delta)pulses.delete(d);else pulses.set(d,t-delta)}return {x,z}},
+  clear(){held.clear();pulses.clear();analog.clear()},
+  read(delta){const active=new Set([...held.values(),...pulses.keys()]);let x=0,z=0;for(const d of active){x+=DIR[d][0];z+=DIR[d][1]}for(const v of analog.values()){x+=v.x;z+=v.z}for(const [d,t] of pulses){if(t<=delta)pulses.delete(d);else pulses.set(d,t-delta)}return {x,z}},
   key(value){return KEYS[value]||KEYS[String(value).toLowerCase()]||null}
  };
 }

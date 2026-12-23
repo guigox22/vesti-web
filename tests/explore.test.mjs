@@ -44,3 +44,31 @@ test('screen directions remain independent from the studio and current house/pet
  let player=frame(newWalker(),{x:1,z:-1},100);player=frame(player,{x:-1,z:1},100);
  assert.deepEqual(world,saved);
 });
+
+import {joystickVector} from '../src/explore-motion.js';
+import {newOrbit,rotateOrbit,zoomOrbit,orbitPosition,cameraRelative,connectOrbitGestures} from '../src/orbit-camera.js';
+test('analog stick supports deadzone, partial speed, diagonal, bounded radius and release',()=>{
+ assert.deepEqual(joystickVector(0,0,45),{x:0,z:0,knobX:0,knobY:0});
+ assert.equal(joystickVector(2,1,45).x,0);const v=joystickVector(20,0,45);assert.ok(v.x>0&&v.x<1);
+ const diag=joystickVector(90,-90,45);assert.ok(Math.abs(Math.hypot(diag.x,diag.z)-1)<1e-9);
+ assert.ok(Math.abs(Math.hypot(diag.knobX,diag.knobY)-45)<1e-9);
+ const input=createMovementInput();input.vector('joy',v.x,v.z);const walked=stepWalker(newWalker(),input.read(.05),.05,{obstacles:[]});assert.ok(walked.x>0&&walked.x<WALK_SPEED*.05);input.release('joy');assert.deepEqual(input.read(.05),{x:0,z:0});
+});
+test('orbit is independent and movement remains relative to camera after a full rotation',()=>{
+ const orbit=newOrbit({pitch:.53}),target={x:3,y:1,z:4};const moved=rotateOrbit(orbit,-Math.PI/2/.008,50);
+ const p=orbitPosition(target,moved,8);assert.ok(p.x>target.x+4);assert.ok(Math.abs(p.z-target.z)<1e-9);
+ const forward=cameraRelative({x:0,z:-1},moved.yaw);assert.ok(Math.abs(forward.x+1)<1e-9&&Math.abs(forward.z)<1e-9);
+ const right=cameraRelative({x:1,z:0},moved.yaw);assert.ok(Math.abs(right.z+1)<1e-9);
+ assert.ok(rotateOrbit(orbit,0,900).pitch<=1.24);
+ assert.equal(zoomOrbit(orbit,1000).zoom,2.4);assert.deepEqual(target,{x:3,y:1,z:4});
+});
+test('camera pointer capture does not steal joystick; pinch and cancellation work',()=>{
+ const handlers={},captures=new Set(),el={addEventListener(n,f){handlers[n]=f},setPointerCapture(id){captures.add(id)},hasPointerCapture(id){return captures.has(id)},releasePointerCapture(id){captures.delete(id)}};
+ let orbit=newOrbit();const joy=createMovementInput();joy.vector('joy',.5,-.5);
+ const gestures=connectOrbitGestures(el,{rotate:(dx,dy)=>{orbit=rotateOrbit(orbit,dx,dy)},zoom:f=>{orbit=zoomOrbit(orbit,f)}});
+ const evt=(name,id,x,y)=>handlers[name]({pointerId:id,clientX:x,clientY:y,button:0,preventDefault(){}});
+ evt('pointerdown',2,100,100);evt('pointermove',2,150,110);assert.notEqual(orbit.yaw,0);
+ evt('pointerdown',3,200,100);evt('pointermove',3,240,100);assert.ok(orbit.zoom>1);
+ assert.deepEqual(joy.read(.05),{x:.5,z:-.5});gestures.clear();assert.equal(captures.size,0);
+ const before=orbit;evt('pointermove',2,900,400);assert.equal(orbit,before);
+});

@@ -1,5 +1,5 @@
 // Original little Vesti home and dog built from reusable geometry.
-// World objects are rendered using a fixed environment camera, separate from the avatar.
+// House, ground and pet are fixed objects in one world; the camera orbits them.
 export function createVestiWorld(THREE,scene){
  const material=(color,roughness=.83)=>new THREE.MeshStandardMaterial({color,roughness});
  const unitBox=new THREE.BoxGeometry(1,1,1),sphere=new THREE.SphereGeometry(1,20,14),cylinder=new THREE.CylinderGeometry(1,1,1,24);
@@ -12,17 +12,33 @@ export function createVestiWorld(THREE,scene){
  const tube=(p,m,x,y,z,w,h,d=w)=>shape(p,cylinder,m,x,y,z,w,h,d);
  const oak=material(0x946d4e),plank=material(0xbfa384),wall=material(0xe8e0cb),trim=material(0xf5eee3),dark=material(0x364c50),green=material(0x699676),teal=material(0x527e79),cushion=material(0xe7bb80),rug=material(0xc8d7c8),line=material(0x9cafad),glass=material(0x82b5c7,.25);
  const indoor=group(scene);indoor.visible=false;
- box(indoor,plank,0,-.06,-1.3,8,.12,8);
- for(let i=-7;i<=7;i++)box(indoor,oak,i*.52,-.003,-1.3,.012,.006,8);
- const roomBack=group(indoor);
+ box(indoor,plank,0,-.06,-.35,7.6,.12,6.1);
+ for(let i=-7;i<=7;i++)box(indoor,oak,i*.50,-.003,-.35,.012,.006,6.1);
+ const roomBack=group(indoor),rearWall=group(indoor),sideWalls=[],frontWall=group(indoor);
  // Rear wall, framed broad window, paneling and cosy living room.
- box(roomBack,wall,0,1.55,-3.2,8,3.1,.16);
- box(roomBack,trim,0,.10,-3.08,8,.20,.06);
- box(roomBack,oak,0,3.07,-3.06,8,.12,.08);
- const window=group(roomBack,.55,1.99,-3.045);
+ box(rearWall,wall,0,1.55,-3.32,7.6,3.1,.16);
+ box(rearWall,trim,0,.10,-3.20,7.6,.20,.06);
+ box(rearWall,oak,0,3.07,-3.20,7.6,.12,.08);
+ const window=group(rearWall,.55,1.99,-3.185);
  box(window,trim,0,0,0,2.72,1.55,.10);box(window,glass,0,0,.06,2.54,1.38,.04);
  box(window,trim,0,0,.10,.065,1.42,.05);box(window,trim,0,0,.10,2.55,.065,.05);
  box(window,oak,0,-.78,.12,2.85,.09,.25);
+ // Cutaway walls: the wall nearest the camera disappears, never its furniture.
+ for(const sign of [-1,1]){
+  const side=group(indoor,sign*3.72,0,-.35);sideWalls.push(side);
+  box(side,wall,0,1.55,0,.16,3.1,6.1);
+  box(side,trim,-sign*.11,.10,0,.06,.20,6.1);
+  box(side,oak,-sign*.11,3.07,0,.08,.1,6.1);
+  box(side,trim,-sign*.115,1.98,.3,.08,1.30,1.90);
+  box(side,glass,-sign*.16,1.98,.3,.04,1.13,1.73);
+  box(side,trim,-sign*.19,1.98,.3,.04,1.13,.06);
+ }
+ box(frontWall,wall,0,1.55,2.62,7.6,3.1,.16);
+ box(frontWall,trim,0,.1,2.5,7.6,.20,.06);
+ box(frontWall,oak,0,3.07,2.5,7.6,.10,.08);
+ box(frontWall,trim,-1.70,1.05,2.5,1.15,2.10,.09);
+ box(frontWall,teal,-1.70,1.05,2.44,.91,1.98,.06);
+ ell(frontWall,cushion,-1.36,1.0,2.39,.035,.035,.025);
  // Couch to one side; low furniture leaves the central avatar unobscured.
  const couch=group(roomBack,-1.5,0,-2.25);
  box(couch,oak,0,.11,0,1.85,.20,.79);
@@ -61,7 +77,7 @@ export function createVestiWorld(THREE,scene){
  ell(roomBack,green,-2.05,1.98,-2.975,.25,.19,.015);ell(roomBack,cushion,-1.94,2.10,-2.958,.075,.075,.015);
  // Compact garden cabin, kept behind the player and off centre. The landscape
  // remains the live weather background; this facade is the entrance.
- const outdoor=group(scene,1.55,0,-2.9);outdoor.scale.setScalar(.73);
+ const outdoor=group(scene,3.25,0,-3.65);outdoor.scale.setScalar(1.55);
  box(outdoor,oak,0,.78,0,2.15,1.56,1.65);box(outdoor,trim,0,.05,0,2.35,.10,1.83);
  for(let i=1;i<=7;i++)box(outdoor,plank,0,i*.20,.834,2.13,.024,.012);
  for(const s of [-1,1]){const roof=box(outdoor,dark,s*.58,1.77,0,1.37,.13,1.91);roof.rotation.z=-s*.42;}
@@ -70,9 +86,15 @@ export function createVestiWorld(THREE,scene){
  box(outdoor,trim,-.55,.63,.85,.67,1.26,.08);box(outdoor,teal,-.55,.62,.91,.52,1.15,.06);ell(outdoor,cushion,-.38,.62,.955,.035,.035,.025);
  box(outdoor,trim,.49,.91,.85,.78,.70,.08);box(outdoor,glass,.49,.91,.90,.65,.58,.04);box(outdoor,trim,.49,.91,.94,.04,.61,.04);box(outdoor,trim,.49,.91,.94,.67,.04,.04);
  box(outdoor,plank,-.55,.045,1.02,.86,.09,.32);plant(outdoor,1.25,.75);
+ // Side and rear windows make the cabin complete from all viewing angles.
+ for(const sign of [-1,1]){
+  box(outdoor,trim,sign*1.087,.89,0,.08,.73,.85);box(outdoor,glass,sign*1.135,.89,0,.035,.59,.70);
+  box(outdoor,trim,sign*1.16,.89,0,.035,.63,.04);box(outdoor,trim,sign*1.16,.89,0,.035,.04,.72);
+ }
+ box(outdoor,trim,0,.89,-.845,1.03,.72,.08);box(outdoor,glass,0,.89,-.895,.87,.59,.035);box(outdoor,trim,0,.89,-.92,.04,.61,.035);
  // Small original puppy: expressive face, floppy ears, four limbs and
  // articulated wagging tail. No separate asset downloads or skeletons.
- const pet=group(scene,.82,0,.08);pet.rotation.y=-.20;
+ const pet=group(scene,.85,0,.38);pet.rotation.y=-.20;
  const fur=material(0xbc8758),lightFur=material(0xf3dfbf),earFur=material(0x79533e),noseMat=material(0x28282b,.4),eyeMat=material(0x17181c,.28),white=material(0xffffff),collar=material(0x60a39a),tag=material(0xf2c465,.4);
  const shadow=shape(pet,new THREE.CircleGeometry(.25,32),new THREE.MeshBasicMaterial({color:0x1e2b27,transparent:true,opacity:.18,depthWrite:false}),0,.006,0,1,1,.74);shadow.rotation.x=-Math.PI/2;
  const dog=group(pet),torso=group(dog,0,.265,-.035);
@@ -96,10 +118,39 @@ export function createVestiWorld(THREE,scene){
  }
  const tail=group(torso,0,.05,-.17);const tuft=ell(tail,fur,0,.084,-.056,.049,.116,.048);tuft.rotation.x=-.52;
  ell(tail,lightFur,0,.158,-.096,.045,.055,.048);
+ // The cabin sits on a solid dry plot. The water is physically separate.
+ const garden=group(scene),grass=material(0x73a477),meadow=material(0x87b180),path=material(0xd4be96),shore=material(0xb4c09a),water=material(0x5798ae,.28),bark=material(0x76604b),leaves=material(0x427758),leafLight=material(0x78a86b),hill=material(0x749584),distant=material(0x8da9ad);
+ box(garden,grass,0,-.16,0,72,.32,72);
+ const flat=(mat,x,z,rx,rz,y=.008)=>{const o=shape(garden,new THREE.CircleGeometry(1,64),mat,x,y,z,rx,rz,1);o.rotation.x=-Math.PI/2;return o};
+ flat(meadow,1.5,-.9,7.0,5.6,.002);
+ // The pond is a separate shoreline at the left rear, not under the cabin.
+ flat(shore,-6.5,-6.5,3.45,2.60,.010);flat(water,-6.5,-6.5,3.19,2.36,.016);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;ell(garden,shore,-6.5+Math.cos(a)*3.24,.10,-6.5+Math.sin(a)*2.37,.30,.15,.24)}
+ // Foundation, gravel path, stepping stones and contact shadows.
+ flat(path,3.25,-3.65,2.06,1.64,.015);
+ const shadowMat=new THREE.MeshBasicMaterial({color:0x23392c,transparent:true,opacity:.20,depthWrite:false});
+ flat(shadowMat,3.25,-3.65,1.89,1.37,.019);
+ for(let i=0;i<10;i++){const t=i/9,x=2.42*(1-t)-.22*t,z=-1.93+4.1*t;flat(path,x,z,.42,.28,.021)}
+ function tree(x,z,h){
+  tube(garden,bark,x,h*.31,z,.14*h,h*.62,.14*h);
+  ell(garden,leaves,x,h*.77,z,.35*h,.48*h,.35*h);ell(garden,leafLight,x-.18*h,h*.91,z+.08*h,.25*h,.33*h,.25*h);
+  ell(garden,leaves,x+.18*h,h*.76,z-.10*h,.26*h,.31*h,.25*h);flat(shadowMat,x,z,.39*h,.30*h,.013)
+ }
+ for(const [x,z,h] of [[-4,-2.9,2.8],[6.6,-4.5,3.1],[5.8,3.6,2.6],[-5.1,3.2,3.0],[-9.5,-1,3.5],[9.8,-10,4.1],[-10.2,-9,3.6],[0,-10.5,3.4],[9.5,7,3.4],[-8,8,3.1]])tree(x,z,h);
+ // A 360-degree distant horizon with gentle hills. No camera-facing layer.
+ for(let i=0;i<18;i++){const a=i*2*Math.PI/18,rr=27+(i%3)*2;ell(garden,i%2?hill:distant,Math.sin(a)*rr,-.6,Math.cos(a)*rr,6+(i%4),4.5+(i%5)*.9,6+(i%3))}
+ const blossom=material(0xe9c480);
+ for(let i=0;i<22;i++){const a=i*2.399,x=3.25+Math.cos(a)*(2.0+(i%3)*.15),z=-3.65+Math.sin(a)*1.6;if(z>-2.1&&Math.abs(x-2.4)<.78)continue;ell(garden,leaves,x,.10,z,.16,.10,.12);ell(garden,blossom,x,.19,z,.068,.065,.068)}
+ // Contact shadow on the floor remains at the pet's ground position.
+ function view(camera){
+  if(!indoor.visible)return;
+  const p=camera.position;rearWall.visible=p.z>=-3.32;frontWall.visible=p.z<=2.62;
+  sideWalls[0].visible=p.x>=-3.72;sideWalls[1].visible=p.x<=3.72;
+ }
  let elapsed=0,joy=-1;
  const coats={sable:[0xbc8758,0xf3dfbf,0x79533e],cream:[0xe2c69a,0xfff0d5,0xc2a275],charcoal:[0x595d60,0xd6d7d7,0x33383c]};
  function apply(value){
-  pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';outdoor.visible=!indoor.visible;
+  pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';outdoor.visible=!indoor.visible;garden.visible=outdoor.visible;
   const equipped=value.progress?.equipped||[];
   rewardPlant.visible=equipped.includes('crystalPlant');
   rug.color.set(equipped.includes('sunsetRug')?0xc97d50:0xc8d7c8);
@@ -117,5 +168,5 @@ export function createVestiWorld(THREE,scene){
   paws.forEach((leg,i)=>leg.rotation.x=.09*happy*Math.sin(elapsed*8+i*Math.PI/2));
   mouth.scale.y=.012+.009*happy;
  }
- return {apply,update,interact(){if(joy<0)joy=0;return true}};
+ return {apply,update,view,objects:{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls},interact(){if(joy<0)joy=0;return true}};
 }

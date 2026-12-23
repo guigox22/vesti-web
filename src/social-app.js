@@ -10,9 +10,10 @@ import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
 import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=21';
 import {normalizeWorld,PET_COATS} from './world-state.js?v=21';
 import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,buyItem,toggleItem,levelInfo,achievements,SHOP,BOARD_SIZE,CRYSTALS} from './progression.js?v=21';
-import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=22';
-import {connectExploreInput} from './explore-input.js?v=22';
-import {paintExploreMap} from './explore-park.js?v=22';
+import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=23';
+import {connectExploreInput} from './explore-input.js?v=23';
+import {paintExploreMap} from './explore-park.js?v=23';
+import {newOrbit,rotateOrbit,zoomOrbit,orbitPosition,frameDistance,cameraRelative,connectOrbitGestures} from './orbit-camera.js?v=23';
 import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=18';
 
 const $=id=>document.getElementById(id), app=$('app'),stage=$('stage'), panel=$('panel'),content=$('panel-content');
@@ -23,6 +24,8 @@ const guestChoice=()=>{try{return sessionStorage.getItem(GUEST_SESSION_KEY)==='y
 function rememberGuest(value){try{if(value)sessionStorage.setItem(GUEST_SESSION_KEY,'yes');else sessionStorage.removeItem(GUEST_SESSION_KEY)}catch{}}
 let {preset,customizations,bodyByPreset,world}=loadAvatarWorkspace(store.state);
 let round=null,gameTab='play';
+const defaultExploreOrbit=()=>newOrbit({pitch:.53});
+let exploreOrbit=defaultExploreOrbit(),wideView=false;
 let walker=newWalker(),exploreReturn='home',exploreMode='map',mapFrame=0,mapLast=0;
 let page='home',tab='appearance',focused=false,paused=false,busy=false,leaving=false,sessionLocked=false,viewer=null,weather=null,environment=environmentFor(null);
 let writeTail=Promise.resolve(),writes=0;
@@ -55,9 +58,9 @@ function button(label,action,cls='',active){const b=node('button',cls,label);b.t
 function heading(parent,label,description){const div=node('div','empty');div.append(node('h3','',label));if(description)div.append(node('p','',description));parent.append(div);return div}
 function setDirty(){autosave.mark();apply()}
 function apply(){viewer?.apply(config(),body());$('avatar-title').textContent='Vesti Studio · '+models[preset]}
-function changeModel(id){if(preset===id)return;preset=id;autosave.mark();focused=false;$('face-focus').textContent='Ver rosto';viewer?.select(id);apply();renderPanel()}
+function changeModel(id){if(preset===id)return;preset=id;autosave.mark();focused=false;wideView=false;syncWide();$('face-focus').textContent='Ver rosto';viewer?.select(id);apply();renderPanel()}
 function advanceExplorer(dt){
- walker=stepWalker(walker,exploreControls.input.read(dt),dt);
+ walker=stepWalker(walker,cameraRelative(exploreControls.input.read(dt),exploreOrbit.yaw),dt);
  const status=walker.moving?'Caminhando':'Parado';
  if($('explore-status').textContent!==status)$('explore-status').textContent=status;
  return walker
@@ -65,21 +68,21 @@ function advanceExplorer(dt){
 function drawMapFrame(time){
  if(page!=='explore'||exploreMode!=='map')return;
  const dt=Math.min(.05,Math.max(0,(time-mapLast)/1000));mapLast=time;
- if(!document.hidden){advanceExplorer(dt);paintExploreMap($('explore-map'),walker)}
+ if(!document.hidden){advanceExplorer(dt);paintExploreMap($('explore-map'),walker,exploreOrbit)}
  mapFrame=requestAnimationFrame(drawMapFrame)
 }
-function resetExplorer(){walker=newWalker();exploreControls.clear();$('explore-status').textContent='Parado';viewer?.resetExplore?.();if(exploreMode==='map')paintExploreMap($('explore-map'),walker)}
+function resetExplorer(){walker=newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();$('explore-status').textContent='Parado';viewer?.resetExplore?.();if(exploreMode==='map')paintExploreMap($('explore-map'),walker,exploreOrbit)}
 function navigate(next){
  if(!entered)return;
  if(!['home','studio','styles','friends','account','pet','games','explore'].includes(next))next='home';
  if(next==='explore'&&page==='explore')return;
- if(page==='explore'){exploreControls.clear();cancelAnimationFrame(mapFrame);viewer?.stopExplore?.();$('explore-overlay').hidden=true;delete app.dataset.exploreMode}
+ if(page==='explore'){mapGestures.clear();exploreControls.clear();cancelAnimationFrame(mapFrame);viewer?.stopExplore?.();$('explore-overlay').hidden=true;delete app.dataset.exploreMode}
  if(next==='explore'){
-  exploreReturn=page==='games'?'games':'home';walker=newWalker();exploreControls.clear();
+  exploreReturn=page==='games'?'games':'home';walker=newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();
   try{exploreMode=viewer?.startExplore?.()?'3d':'map'}catch(error){console.warn('Exploração 3D indisponível:',error);viewer?.stopExplore?.();exploreMode='map'}
   app.dataset.exploreMode=exploreMode;$('explore-mode-label').textContent=exploreMode==='3d'?'EXPLORAÇÃO 3D':'MAPA 2D · 3D INDISPONÍVEL';$('explore-overlay').hidden=false;$('explore-status').textContent='Parado';
  }
- page=next;app.dataset.page=page;panel.hidden=page==='home'||page==='explore';
+ page=next;if(page==='studio'&&wideView){wideView=false;syncWide();viewer?.frame?.()}app.dataset.page=page;panel.hidden=page==='home'||page==='explore';
  for(const b of document.querySelectorAll('.scene-nav button')){if(b.dataset.page===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  $('pet-open').setAttribute('aria-pressed',String(page==='pet'));
  if(page==='explore'){
@@ -89,12 +92,19 @@ function navigate(next){
  }else if(page!=='home'){const labels={studio:'Personalizar',styles:'Meus estilos',friends:'Amigos',account:'Minha conta',pet:'Meu pet',games:'Jogos e loja'};$('panel-title').textContent=labels[page];$('panel-kicker').textContent=page==='games'?'VESTI JOGOS':'VESTI STUDIO';renderPanel()}
  requestAnimationFrame(()=>viewer?.resize());
 }
+const changeExploreAngle=(dx,dy)=>{exploreOrbit=rotateOrbit(exploreOrbit,dx,dy,{minPitch:.10,maxPitch:1.18})};
+const changeExploreZoom=factor=>{exploreOrbit=zoomOrbit(exploreOrbit,factor,{minZoom:.62,maxZoom:1.55})};
+const mapGestures=connectOrbitGestures($('explore-map'),{active:()=>page==='explore'&&exploreMode==='map',rotate:changeExploreAngle,zoom:changeExploreZoom,keyboard:()=>false});
+$('explore-camera-reset').onclick=()=>{exploreOrbit=defaultExploreOrbit()};
 const exploreControls=connectExploreInput($('explore-overlay'),{active:()=>page==='explore',onExit:()=>navigate(exploreReturn),onReset:resetExplorer});
 $('explore-open').onclick=()=>navigate('explore');
 for(const b of document.querySelectorAll('.scene-nav button'))b.onclick=()=>navigate(b.dataset.page);
 $('open-studio').onclick=()=>navigate('studio');$('close-panel').onclick=()=>navigate('home');document.querySelector('.brand').onclick=e=>{e.preventDefault();navigate('home')};
-$('face-focus').onclick=()=>{focused=!focused;viewer?.focus(focused);$('face-focus').textContent=focused?'Ver corpo':'Ver rosto';$('face-focus').setAttribute('aria-pressed',String(focused))};
-$('reset-view').onclick=()=>{focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.reset?.()};
+function syncWide(){ $('world-view').textContent=wideView?'Ver personagem':'Ver ambiente';$('world-view').setAttribute('aria-pressed',String(wideView)) }
+function setWide(value){wideView=value;syncWide();viewer?.frame?.()}
+$('world-view').onclick=()=>{focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');setWide(!wideView)};
+$('face-focus').onclick=()=>{wideView=false;syncWide();focused=!focused;viewer?.focus(focused);$('face-focus').textContent=focused?'Ver corpo':'Ver rosto';$('face-focus').setAttribute('aria-pressed',String(focused))};
+$('reset-view').onclick=()=>{wideView=false;syncWide();focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.reset?.()};
 function applyWorld(){
  stage.dataset.place=world.place;
  $('house-label').textContent=world.place==='indoor'?'Sair de casa':'Entrar em casa';
@@ -105,7 +115,7 @@ function changeWorld(patch){world=normalizeWorld({...world,...patch});autosave.m
 $('house-toggle').onclick=()=>{
  if(!entered||!viewer?.world)return;
  if(focused){focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer.focus(false)}
- changeWorld({place:world.place==='indoor'?'outdoor':'indoor'});
+ changeWorld({place:world.place==='indoor'?'outdoor':'indoor'});wideView=world.place==='indoor';syncWide();viewer?.frame?.();
  stage.classList.remove('place-changing');void stage.offsetWidth;stage.classList.add('place-changing');
 };
 $('pet-open').onclick=()=>{if(focused){focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.focus(false)}navigate(page==='pet'?'home':'pet')};
@@ -381,35 +391,60 @@ async function refreshWeather(){try{const resp=await fetch(forecastURL(-23.55,-4
 $('weather').onclick=refreshWeather;
 
 async function initializeViewer(){
- const canvas=$('viewer');let root=null,renderer,scene,avatarScene,worldCamera,avatarCamera,controls,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace;
+ const canvas=$('viewer');let root=null,renderer,scene,camera,gestures,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace;
  try{
-  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createAvatarControls},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=22'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=21'),import('./avatar-controls.js?v=21'),import('./explore-park.js?v=22'),import('./studio-walk-rig.js?v=22')]);
+  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=22'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=23'),import('./explore-park.js?v=23'),import('./studio-walk-rig.js?v=22')]);
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
-  const el=renderer.domElement;el.tabIndex=0;el.setAttribute('aria-label','Gire o personagem com as setas ou arraste; aproxime com pinça, roda ou teclas + e -');canvas.replaceChildren(el);
-  // Two cameras and two scene graphs: changing the avatar view cannot move
-  // the room, the cabin or the pet. One renderer preserves performance.
-  scene=new THREE.Scene();avatarScene=new THREE.Scene();
-  worldCamera=new THREE.PerspectiveCamera(32,1,.1,50);avatarCamera=new THREE.PerspectiveCamera(32,1,.1,50);
-  function makeLights(target){const hemi=new THREE.HemisphereLight(0xffffff,0x899486,1.4),key=new THREE.DirectionalLight(0xfff5db,2.3),fill=new THREE.DirectionalLight(0xcfe4ff,.75);key.position.set(3,5,4);fill.position.set(-4,2,-3);target.add(hemi,key,fill);return {hemi,key,fill}}
-  const lights=[makeLights(scene),makeLights(avatarScene)];
-  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.40,48),new THREE.MeshBasicMaterial({color:0x15221d,transparent:true,opacity:.22,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.003;avatarScene.add(shadow);worldScene=createVestiWorld(THREE,scene);
-  controls=createAvatarControls(el,({yaw,zoom})=>{if(page==='explore')return;if(root)root.rotation.y=yaw;avatarCamera.zoom=zoom;avatarCamera.updateProjectionMatrix()});
-  const tan=Math.tan(THREE.MathUtils.degToRad(avatarCamera.fov/2));let lastWidth=0,lastHeight=0;
-  function fitWorld(){const target=1.16,z=Math.max(2.36*1.10/(2*tan),2.18/(2*tan*worldCamera.aspect));worldCamera.position.set(0,target+.06,z);worldCamera.lookAt(0,target,0);worldCamera.updateProjectionMatrix()}
-  function fit(){const height=2.36*Number(body().height)/100,aspect=avatarCamera.aspect,target=focused?1.95*Number(body().height)/100:height*.49,z=focused?Math.max(.92,.48/(2*tan*Math.min(aspect,1))):Math.max(height*1.10/(2*tan),1.50/(2*tan*aspect));avatarCamera.position.set(0,target+(focused?0:.06),z);avatarCamera.lookAt(0,target,0);avatarCamera.updateProjectionMatrix()}
-  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||w===lastWidth&&h===lastHeight)return;lastWidth=w;lastHeight=h;worldCamera.aspect=avatarCamera.aspect=w/h;renderer.setSize(w,h);fitWorld();fit()}
+  const el=renderer.domElement;el.tabIndex=0;const homeLabel='Arraste para girar a câmera; pinça ou roda para aproximar. Use setas e teclas + e - quando a câmera estiver em foco.';el.setAttribute('aria-label',homeLabel);canvas.replaceChildren(el);
+  // One scene and one perspective camera: all objects occlude and move
+  // together in screen space, without changing their world transforms.
+  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.06,105);
+  const hemi=new THREE.HemisphereLight(0xffffff,0x899486,1.4),key=new THREE.DirectionalLight(0xfff5db,2.3),fill=new THREE.DirectionalLight(0xcfe4ff,.75);key.position.set(3,5,4);fill.position.set(-4,2,-3);scene.add(hemi,key,fill);
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.40,48),new THREE.MeshBasicMaterial({color:0x15221d,transparent:true,opacity:.22,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.026;scene.add(shadow);worldScene=createVestiWorld(THREE,scene);
+  const tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));let lastWidth=0,lastHeight=0;
+  let homeOrbit=newOrbit(),target=new THREE.Vector3(),baseDistance=5;
+  function fit(){
+   const height=2.36*Number(body().height)/100,aspect=Math.max(.15,camera.aspect);
+   if(focused){target.set(0,1.95*Number(body().height)/100,0);baseDistance=Math.max(.84,.54/(2*tan*Math.min(aspect,1)))}
+   else if(wideView){
+    target.set(world.place==='indoor'?0:2.15,world.place==='indoor'?1.15:1.45,world.place==='indoor'?-.35:-1.9);
+   }else{
+    const isStudio=page==='studio';
+    target.set(isStudio?0:.30,height*(isStudio?.49:.53),0);
+    baseDistance=Math.max(height*(isStudio?1.16:1.75)/(2*tan),(isStudio?1.55:2.75)/(2*tan*aspect));
+   }
+   updateCamera();
+  }
+  function updateCamera(){
+   if(wideView){
+    const bounds=world.place==='indoor'?{min:{x:-3.8,y:0,z:-3.4},max:{x:3.8,y:3.15,z:2.7}}:{min:{x:-.65,y:0,z:-5.25},max:{x:5.5,y:3.6,z:1.1}};
+    baseDistance=frameDistance(bounds,target,homeOrbit,tan,Math.max(.15,camera.aspect),.80);
+   }
+   const p=orbitPosition(target,homeOrbit,baseDistance);
+   camera.position.set(p.x,Math.max(.14,p.y),p.z);camera.lookAt(target);camera.updateProjectionMatrix();worldScene.view(camera)
+  }
+  function resetHome(){homeOrbit=newOrbit({pitch:wideView?.51:.13,yaw:wideView?(world.place==='indoor'?-.34:-.53):0});fit()}
+  gestures=connectOrbitGestures(el,{active:()=>entered&&(page!=='explore'||exploreMode==='3d'),rotate:(dx,dy)=>{
+    if(page==='explore')changeExploreAngle(dx,dy);
+    else{homeOrbit=rotateOrbit(homeOrbit,dx,dy,{minPitch:focused?-.35:.01,maxPitch:1.32});updateCamera()}
+   },zoom:factor=>{
+    if(page==='explore')changeExploreZoom(factor);
+    else{homeOrbit=zoomOrbit(homeOrbit,factor,{minZoom:.52,maxZoom:focused?1.52:wideView?2.1:1.65});updateCamera()}
+   },keyboard:()=>page!=='explore',reset:resetHome});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)gestures.clear()});window.addEventListener('blur',()=>gestures.clear());
+  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;if(w!==lastWidth||h!==lastHeight){lastWidth=w;lastHeight=h;camera.aspect=w/h;renderer.setSize(w,h)}fit()}
   function makePrismPin(target=root){
    const chest=target.getObjectByName('chest'),pin=new THREE.Group();pin.position.set(-.16,.028,.182);
    const rim=new THREE.Mesh(new THREE.OctahedronGeometry(.061),new THREE.MeshStandardMaterial({color:0xe9bc60,metalness:.45,roughness:.3}));rim.scale.set(.85,1,.31);pin.add(rim);
    const stone=new THREE.Mesh(new THREE.OctahedronGeometry(.047),new THREE.MeshStandardMaterial({color:0x7cf4da,emissive:0x155a4e,roughness:.22}));stone.position.z=.018;stone.scale.z=.50;pin.add(stone);
    chest?.add(pin);pin.visible=(world.progress?.equipped||[]).includes('prismPin');return pin
   }
-  function select(id){if(rootPreset===id&&root)return;if(root){avatarScene.remove(root);variant.releaseVesti(root);model.releaseStylizedAvatar(root)}root=model.createStylizedAvatar(id);variant.prepareVesti(root);rootPreset=id;avatarScene.add(root);prismPin=makePrismPin();idle=createIdleMotion(root,{greetings:true});face=model.createStylizedFaceMotion(root);controls.reset();fit()}
+  function select(id){if(rootPreset===id&&root)return;if(root){scene.remove(root);variant.releaseVesti(root);model.releaseStylizedAvatar(root)}root=model.createStylizedAvatar(id);variant.prepareVesti(root);rootPreset=id;scene.add(root);prismPin=makePrismPin();idle=createIdleMotion(root,{greetings:true});face=model.createStylizedFaceMotion(root);resetHome()}
   let lastPose;
-  function doApply(c,b){if(!root)return;variant.setVestiVariants(root,c);variant.setVestiColors(root,c.colors);model.applyStylizedAppearance(root,c);root.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);if(lastPose!==b.animation){lastPose=b.animation;idle?.reset();variant.setVestiPose(root,b.animation==='vesti_pose')}if(prismPin){prismPin.position.z=['puffer','coat','parka','hoodie'].includes(c.top)?.205:.164;prismPin.visible=world.progress.equipped.includes('prismPin')}}
+  function doApply(c,b){if(!root)return;variant.setVestiVariants(root,c);variant.setVestiColors(root,c.colors);model.applyStylizedAppearance(root,c);root.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);if(lastPose!==b.animation){lastPose=b.animation;idle?.reset();variant.setVestiPose(root,b.animation==='vesti_pose')}if(prismPin){prismPin.position.z=['puffer','coat','parka','hoodie'].includes(c.top)?.205:.164;prismPin.visible=world.progress.equipped.includes('prismPin')}fit()}
   function stopExplore(){
    if(exploreRoot){park?.scene.remove(exploreRoot);exploreRig?.dispose();model.releaseStylizedAvatar(exploreRoot);exploreRoot=null;exploreRig=null;exploreFace=null}
-   el.setAttribute('aria-label','Gire o personagem com as setas ou arraste; aproxime com pinça, roda ou teclas + e -');
+   gestures.clear();el.setAttribute('aria-label',homeLabel);
   }
   function startExplore(){
    stopExplore();
@@ -423,15 +458,22 @@ async function initializeViewer(){
    exploreRig=createStudioWalkRig(THREE,exploreRoot);exploreFace=model.createStylizedFaceMotion(exploreRoot);
    if(!exploreRig.count)throw Error('A roupa não possui malhas de caminhada.');
    exploreRoot.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);park.scene.add(exploreRoot);
-   el.setAttribute('aria-label','Parque Vesti 3D. Use WASD ou as setas para caminhar.');
-   park.follow(walker,avatarCamera.aspect,0,true,reduced.matches);return true
+   el.setAttribute('aria-label','Parque Vesti 3D. Use o joystick ou WASD para caminhar e arraste a tela para girar a câmera.');
+   park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit);return true
   }
   function resetExplore(){
    if(!exploreRoot||!park)return;exploreRoot.position.set(walker.x,0,walker.z);exploreRoot.rotation.y=walker.yaw;
-   exploreRig.apply(walkAngles(0,0));park.follow(walker,avatarCamera.aspect,0,true,reduced.matches)
+   exploreRig.apply(walkAngles(0,0));park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit)
   }
-  lighting=env=>{const l=world.place==='indoor'?{sky:0xfff7e9,ground:0xb2a795,hemisphere:1.65,keyColor:0xffecd4,key:2.15,fillColor:0xe0edff,fill:.85}:sceneLighting(env);for(const {hemi,key,fill} of lights){hemi.color.set(l.sky);hemi.groundColor.set(l.ground);hemi.intensity=l.hemisphere;key.color.set(l.keyColor);key.intensity=l.key;fill.color.set(l.fillColor);fill.intensity=l.fill}};
-  viewer={startExplore,stopExplore,resetExplore,select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:()=>{controls.resetZoom();fit()},reset:()=>{controls.reset();fit()},lighting,world:value=>{worldScene.apply(value);shadow.position.y=value.place==='indoor'?.029:.003;if(prismPin)prismPin.visible=value.progress.equipped.includes('prismPin')},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
+  lighting=env=>{
+   const inside=world.place==='indoor',l=inside?{sky:0xfff7e9,ground:0xb2a795,hemisphere:1.65,keyColor:0xffecd4,key:2.15,fillColor:0xe0edff,fill:.85}:sceneLighting(env);
+   hemi.color.set(l.sky);hemi.groundColor.set(l.ground);hemi.intensity=l.hemisphere;key.color.set(l.keyColor);key.intensity=l.key;fill.color.set(l.fillColor);fill.intensity=l.fill;
+   const cloudy=['cloudy','rain','storm','fog','snow'].includes(env.weather),night=env.phase==='night',twilight=['dawn','dusk'].includes(env.phase);
+   const sky=inside?0xb9b5a6:night?0x253b55:env.weather==='storm'?0x728498:cloudy?0xb2c5cf:twilight?0xe7b8a0:0xa9d6e4;
+   scene.background=new THREE.Color(sky);scene.fog=inside?null:new THREE.Fog(sky,env.weather==='fog'?7:20,env.weather==='fog'?25:63);
+  };
+  viewer={startExplore,stopExplore,resetExplore,select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:()=>{homeOrbit=newOrbit({pitch:focused?0:.13});fit()},reset:resetHome,frame:resetHome,lighting,world:value=>{worldScene.apply(value);shadow.position.y=.026;worldScene.view(camera);if(prismPin)prismPin.visible=value.progress.equipped.includes('prismPin')},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
+  stage.dataset.render='3d';wideView=world.place==='indoor';syncWide();
   select(preset);apply();applyWorld();motionState();resize();new ResizeObserver(resize).observe(canvas);
   let last=performance.now();renderer.setAnimationLoop(time=>{
    const dt=Math.min(.05,Math.max(0,(time-last)/1000));last=time;
@@ -441,14 +483,14 @@ async function initializeViewer(){
     const state=advanceExplorer(dt),p=walkAngles(state.phase,state.blend,reduced.matches,['skirt','midiskirt'].includes(config().bottom));
     exploreRoot.position.set(state.x,p.bob,state.z);exploreRoot.rotation.y=state.yaw;exploreRig.apply(p);
     if(!reduced.matches)exploreFace?.update(dt);
-    park.follow(state,avatarCamera.aspect,dt,false,reduced.matches);
+    park.follow(state,camera.aspect,dt,false,reduced.matches,exploreOrbit);
     renderer.setClearColor(0xb2d5df,1);renderer.clear();renderer.render(park.scene,park.camera);return
    }
    if(!paused&&!reduced.matches){const natural=body().animation==='idle',greeting=idle?.greeting;if(natural||greeting){idle?.update(dt,{automatic:natural});if(!natural&&greeting&&!idle.greeting){idle.reset();variant.setVestiPose(root,true)}}face?.update(dt);worldScene.update(dt)}
-   renderer.setClearColor(0,0);renderer.clear();renderer.render(scene,worldCamera);renderer.clearDepth();renderer.render(avatarScene,avatarCamera)
+   renderer.setClearColor(0,0);renderer.clear();renderer.render(scene,camera)
   });
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer.setAnimationLoop(null);if(page==='explore'){exploreMode='map';app.dataset.exploreMode='map';$('explore-mode-label').textContent='MAPA 2D · 3D INDISPONÍVEL';mapLast=performance.now();mapFrame=requestAnimationFrame(drawMapFrame)}toast('O 3D foi interrompido. Recarregue o Vesti para recuperar a prévia.')});
- }catch(error){console.warn('Vesti Studio 3D indisponível:',error);renderer?.dispose();const img=node('img');img.alt='Prévia estática do personagem padrão';canvas.replaceChildren(img);const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},reset(){},lighting(){}};select(preset);motionState();$('viewer-hint').textContent='Prévia estática · jogos e salvamento funcionam sem 3D';for(const id of ['face-focus','reset-view','motion','wave','house-toggle'])$(id).disabled=true}
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer.setAnimationLoop(null);delete stage.dataset.render;if(page==='explore'){exploreMode='map';app.dataset.exploreMode='map';$('explore-mode-label').textContent='MAPA 2D · 3D INDISPONÍVEL';mapLast=performance.now();mapFrame=requestAnimationFrame(drawMapFrame)}toast('O 3D foi interrompido. Recarregue o Vesti para recuperar a prévia.')});
+ }catch(error){console.warn('Vesti Studio 3D indisponível:',error);renderer?.dispose();delete stage.dataset.render;const img=node('img');img.alt='Prévia estática do personagem padrão';canvas.replaceChildren(img);const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},reset(){},lighting(){}};select(preset);motionState();$('viewer-hint').textContent='Prévia estática · jogos e salvamento funcionam sem 3D';for(const id of ['face-focus','reset-view','motion','wave','house-toggle','world-view'])$(id).disabled=true}
 }
 function lockAndReload(){if(sessionLocked)return;sessionLocked=true;autosave.close();rememberGuest(false);store.close();if(store!==guest)guest.close();document.body.style.visibility='hidden';location.replace(new URL('./',location.href).href)}
 if(cloud.configured)cloud.client?.auth.onAuthStateChange((event,session)=>{

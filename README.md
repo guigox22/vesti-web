@@ -1,3 +1,15 @@
+# Vesti Web — versão 0.23.0
+
+## Joystick analógico, câmera livre e casa em mundo 3D
+
+- **Passear:** joystick circular com zona morta, velocidade proporcional e diagonais; solte para parar. WASD e setas do teclado continuam disponíveis no computador. Arraste a área livre da tela (ou com o mouse) para orbitar a câmera enquanto caminha; pinça/roda altera distância. O direcional acompanha o ângulo atual da câmera. **Câmera** recentraliza a vista sem mudar a posição, e **Reiniciar** volta ao início.
+- **Casa e pet:** a cena principal agora usa uma câmera e um único espaço 3D, com o avatar, cão, casa e sombras fixos no terreno. A casa tem fundação sobre gramado seco, janelas laterais e traseira; o lago tem margem separada. Árvores, colinas e iluminação formam o cenário em 360°, sem sobrepor a casa a uma foto plana. A antiga foto permanece na tela de entrada e na prévia sem WebGL.
+- **Ver ambiente / Ver personagem:** enquadramento automático da casa ou do cômodo em celular e desktop. Arraste em qualquer ângulo e use pinça/roda para aproximar. Dentro da sala, as paredes próximas da câmera se ocultam para mostrar a mobília; paredes e móveis não mudam de posição. O clima atual continua comandando céu, iluminação e efeitos externos.
+- O passeio continua isolado da casa e do Estúdio. Nenhum dado de conta, customização, progresso ou banco de dados foi alterado. O mapa 2D de emergência também aceita o joystick e rotação/zoom.
+- Testes automatizados: entrada analógica, velocidade, rotação relativa, dedos independentes, geometrias e enquadramento da casa nos formatos retrato/paisagem (Three r170 com dependência de teste local). A qualidade gráfica e performance ainda devem ser conferidas no aparelho real.
+
+---
+
 # Vesti Web — versão 0.22.0
 
 ## Parque Vesti — movimentação livre

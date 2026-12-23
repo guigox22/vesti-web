@@ -27,3 +27,31 @@ test('real Three: both Studio bodies keep rest geometry and articulate footwear'
  const park=createExplorePark(THREE);park.follow({x:0,z:2.6},.6,0,true);assert.ok(park.scene.children.length>50);
  const first=park.camera.position.clone();park.follow({x:2,z:4},.6,.05,true);assert.ok(park.camera.position.x>first.x&&park.camera.position.z>first.z);
 });
+test('real Three: home and dog stay fixed; cabin is grounded and pond separated; cutaway walls follow only view',{skip:!THREE},async()=>{
+ const {createVestiWorld}=await import('../src/vesti-world.js');const {newOrbit,orbitPosition}=await import('../src/orbit-camera.js');
+ const scene=new THREE.Scene(),world=createVestiWorld(THREE,scene),{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls}=world.objects;
+ world.apply({place:'outdoor',petCoat:'sable'});scene.updateMatrixWorld(true);
+ const cabinBox=new THREE.Box3().setFromObject(outdoor),petBox=new THREE.Box3().setFromObject(pet);
+ assert.ok(cabinBox.min.y>=-.0001&&petBox.min.y>=-.01);assert.ok(cabinBox.min.x>0);
+ const pondMin=-6.5-3.45,pondMax=-6.5+3.45;assert.ok(cabinBox.min.x>pondMax&&pondMin<pondMax);
+ assert.equal(garden.visible,true);const fixed=[outdoor.position.clone(),pet.position.clone(),outdoor.quaternion.clone()];
+ const cam=new THREE.PerspectiveCamera(42,1,.06,105);
+ for(let yaw=0;yaw<2*Math.PI;yaw+=.2){const p=orbitPosition({x:0,y:1,z:0},newOrbit({yaw,pitch:.5}),14);cam.position.set(p.x,p.y,p.z);world.view(cam)}
+ assert.ok(outdoor.position.equals(fixed[0])&&pet.position.equals(fixed[1])&&outdoor.quaternion.equals(fixed[2]));
+ world.apply({place:'indoor',petCoat:'cream'});assert.equal(indoor.visible,true);assert.equal(outdoor.visible,false);assert.equal(garden.visible,false);
+ cam.position.set(5,6,7);world.view(cam);assert.equal(frontWall.visible,false);assert.equal(sideWalls[1].visible,false);assert.equal(rearWall.visible,true);
+ cam.position.set(-5,6,-7);world.view(cam);assert.equal(rearWall.visible,false);assert.equal(sideWalls[0].visible,false);assert.equal(frontWall.visible,true);
+});
+
+test('real Three: wide home framing contains the whole room at portrait and desktop aspect',{skip:!THREE},async()=>{
+ const {newOrbit,orbitPosition,frameDistance}=await import('../src/orbit-camera.js');
+ const bounds={min:{x:-3.8,y:0,z:-3.4},max:{x:3.8,y:3.15,z:2.7}},target={x:0,y:1.15,z:-.35};
+ for(const aspect of [.46,1.7])for(const yaw of [0,.5,1.6,3,4.9])for(const pitch of [.1,.51,1.1]){
+  const camera=new THREE.PerspectiveCamera(42,aspect,.06,105),orbit=newOrbit({yaw,pitch});
+  const pos=orbitPosition(target,orbit,frameDistance(bounds,target,orbit,Math.tan(42*Math.PI/360),aspect,.8));
+  camera.position.set(pos.x,pos.y,pos.z);camera.lookAt(target.x,target.y,target.z);camera.updateMatrixWorld();
+  for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+   const p=new THREE.Vector3(x,y,z).project(camera);assert.ok(Math.abs(p.x)<=.801&&Math.abs(p.y)<=.801&&Math.abs(p.z)<=1);
+  }
+ }
+});

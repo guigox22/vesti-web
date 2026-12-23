@@ -1,4 +1,5 @@
-import {PARK_OBSTACLES,PARK_BOUNDS} from './explore-motion.js?v=22';
+import {PARK_OBSTACLES,PARK_BOUNDS} from './explore-motion.js?v=23';
+import {newOrbit,orbitPosition} from './orbit-camera.js?v=23';
 // Original compact park: shared geometry and low-poly props for phones.
 export function createExplorePark(THREE){
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(44,1,.1,80);
@@ -48,26 +49,25 @@ export function createExplorePark(THREE){
  for(let i=0;i<14;i++){const a=i*2.399,x=Math.cos(a)*2.55,z=Math.sin(a)*2.55;if(Math.abs(x)>1.5&&Math.abs(z)>1.2){mesh(cyl,leaf,x,.17,z,.025,.34,.025);mesh(sphere,flower,x,.34,z,.10,.075,.10)}}
  const shadow=flat(new THREE.MeshBasicMaterial({color:0x25452d,transparent:true,opacity:.22,depthWrite:false}),0,0,.37,.045);
  shadow.scale.y=.28;
- function follow(state,aspect,delta,jump=false,reduced=false){
+ const target=new THREE.Vector3();
+ function follow(state,aspect,delta,jump=false,reduced=false,orbit=newOrbit({pitch:.53})){
   camera.aspect=aspect;camera.updateProjectionMatrix();
-  const portrait=aspect<.85?1.15:1,offsetZ=7.4*portrait,offsetY=5.1*portrait;
-  // Fixed map orientation: direction buttons always match the screen.
-  const k=jump||reduced?1:1-Math.exp(-8*Math.max(0,delta));
-  camera.position.x+=(state.x-camera.position.x)*k;
-  camera.position.y+=(offsetY-camera.position.y)*k;
-  camera.position.z+=(state.z+offsetZ-camera.position.z)*k;
-  camera.lookAt(camera.position.x,1.0,camera.position.z-offsetZ-.45);
+  const portrait=aspect<.85?1.17:1,k=jump||reduced?1:1-Math.exp(-10*Math.max(0,delta));
+  target.x+=(state.x-target.x)*k;target.y=1.05;target.z+=(state.z-target.z)*k;
+  const p=orbitPosition(target,orbit,8.5*portrait);
+  camera.position.set(p.x,Math.max(.50,p.y),p.z);camera.lookAt(target);
   shadow.position.x=state.x;shadow.position.z=state.z;
  }
  return {scene,camera,follow};
 }
 // Same physics in a lightweight top-down map for devices that can't render WebGL.
-export function paintExploreMap(canvas,state){
+export function paintExploreMap(canvas,state,orbit=newOrbit()){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const ratio=Math.min(globalThis.devicePixelRatio||1,1.8),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}
  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#679b74';ctx.fillRect(0,0,w,h);
- const size=Math.max(1,Math.min(w-28,h-28,640)),unit=size/(PARK_BOUNDS*2+2),cx=w/2,cy=h/2;
+ const size=Math.max(1,Math.min(w-28,h-28,640))*Math.min(1.5,Math.max(.75,orbit.zoom))/Math.max(1,Math.abs(Math.sin(orbit.yaw))+Math.abs(Math.cos(orbit.yaw))),unit=size/(PARK_BOUNDS*2+2),cx=w/2,cy=h/2;
+ ctx.save();ctx.translate(cx,cy);ctx.rotate(orbit.yaw);ctx.translate(-cx,-cy);
  const x=v=>cx+v*unit,z=v=>cy+v*unit;
  ctx.fillStyle='#8bbc81';ctx.fillRect(cx-size/2,cy-size/2,size,size);
  ctx.fillStyle='#ddd0ae';ctx.fillRect(x(-1.15),cy-size/2,2.3*unit,size);ctx.fillRect(cx-size/2,z(-.85),size,1.7*unit);
@@ -75,5 +75,5 @@ export function paintExploreMap(canvas,state){
  dot(0,0,2.25,'#ddd0ae');
  for(const o of PARK_OBSTACLES){if(o.kind==='pond'){dot(o.x,o.z,o.r+.16,'#d9cfa0');dot(o.x,o.z,o.r,'#65b7cb')}else if(o.kind==='tree'){dot(o.x,o.z,.82,'#356e52');dot(o.x-.2,o.z-.17,.5,'#599575')}else if(o.kind==='bench'){ctx.fillStyle='#946945';ctx.fillRect(x(o.x-.82),z(o.z-.23),1.64*unit,.46*unit)}else dot(o.x,o.z,o.r*.66,'#8b9992')}
  dot(state.x,state.z,.48,'#203d46');dot(state.x,state.z,.31,'#f4d899');
- ctx.beginPath();ctx.moveTo(x(state.x),z(state.z));ctx.lineTo(x(state.x+Math.sin(state.yaw)*.64),z(state.z+Math.cos(state.yaw)*.64));ctx.strokeStyle='#fff5d9';ctx.lineWidth=3;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(x(state.x),z(state.z));ctx.lineTo(x(state.x+Math.sin(state.yaw)*.64),z(state.z+Math.cos(state.yaw)*.64));ctx.strokeStyle='#fff5d9';ctx.lineWidth=3;ctx.stroke();ctx.restore();
 }
