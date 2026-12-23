@@ -162,7 +162,7 @@ function updateMissionHUD(force=false,dt=0){
 }
 function showMission(){
  const hud=$('mission-hud');hud.hidden=!mission;$('mission-finish').hidden=true;$('mission-action').hidden=!actionMode(mission?.mode);$('fish-timing').hidden=mission?.mode!=='fishing';
- $('explore-title').textContent=mission?MISSIONS[mission.mode].title:'Parque Vesti';
+ $('explore-title').textContent=mission?MISSIONS[mission.mode].title:exploreArea==='home'?'Meu terreno':onlinePark?'Parque online':'Parque Vesti';
  $('explore-reset').textContent=mission?'↻ Recomeçar':'↻ Reiniciar';
  $('explore-reset').title=mission?'Recomeçar sem recompensa pela partida atual':'Retorna ao ponto inicial';
  if(mission){missionPaused=false;watering=0;missionSettlement=null;updateMissionHUD(true)}
@@ -249,7 +249,7 @@ function navigate(next,area='park'){
  if(next==='explore'){
   exploreArea=area==='home'?'home':'park';exploreReturn=page==='games'?'games':page==='friends'?'friends':'home';walker=exploreArea==='home'?homeWalker(world.place):newWalker();exploreOrbit=defaultExploreOrbit();exploreControls.clear();
   try{exploreMode=viewer?.startExplore?.()?'3d':'map'}catch(error){console.warn('Exploração 3D indisponível:',error);viewer?.stopExplore?.();exploreMode='map'}
-  app.dataset.exploreMode=exploreMode;app.dataset.exploreArea=exploreArea;$('home-walk-tools').hidden=exploreArea!=='home';$('explore-title').textContent=exploreArea==='home'?'Meu terreno':'Parque Vesti';updateHomeWalkUI();$('explore-mode-label').textContent=exploreMode==='3d'?'EXPLORAÇÃO 3D':'MAPA 2D · 3D INDISPONÍVEL';$('explore-overlay').hidden=false;$('explore-status').textContent='Parado';showMission();
+  app.dataset.exploreMode=exploreMode;app.dataset.exploreArea=exploreArea;$('explore-map').setAttribute('aria-label',exploreArea==='home'?'Mapa acessível do meu terreno':'Mapa acessível do Parque Vesti');$('explore-overlay').setAttribute('aria-label',exploreArea==='home'?'Controles do meu terreno':'Controles do Parque Vesti');$('home-walk-tools').hidden=exploreArea!=='home';$('explore-title').textContent=exploreArea==='home'?'Meu terreno':'Parque Vesti';updateHomeWalkUI();$('explore-mode-label').textContent=exploreMode==='3d'?'EXPLORAÇÃO 3D':'MAPA 2D · 3D INDISPONÍVEL';$('explore-overlay').hidden=false;$('explore-status').textContent='Parado';showMission();
  }
  const cameFromExplore=page==='explore';page=next;if(cameFromExplore&&page!=='explore')viewer?.frame?.();if(page==='studio'&&wideView){wideView=false;syncWide();viewer?.frame?.()}app.dataset.page=page;panel.hidden=page==='home'||page==='explore';
  for(const b of document.querySelectorAll('.scene-nav button')){if(b.dataset.page===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
