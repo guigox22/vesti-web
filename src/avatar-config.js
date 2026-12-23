@@ -1,4 +1,5 @@
-import {compactFace} from './face-customization.js?v=14';
+import {isStudioPreset,studioHairLabels,compactStudio} from './studio-config.js?v=15';
+import {compactFace} from './face-customization.js?v=15';
 // Pure avatar catalog and configuration helpers (no WebGL dependency).
 export const basePalette=Object.freeze({top:'#ccc6bb',bottom:'#697d8c',footwear:'#946035'});
 export const variantPalette=Object.freeze({
@@ -7,22 +8,23 @@ export const variantPalette=Object.freeze({
  bottom:{jeans:basePalette.bottom,chino:'#a28e73',shorts:'#788668'},
  footwear:{boots:basePalette.footwear,casual:'#e0e2dd',runner:'#596f88'}
 });
-export const studioPalette=Object.freeze({hair:Object.freeze(Object.fromEntries(Object.keys(variantPalette.hair).map(k=>[k,'#30251f']))),top:{tee:'#b9c9ca',polo:'#3f7483',hoodie:'#596d80'},bottom:{jeans:'#324d60',chino:'#b3a386',shorts:'#65817e'},footwear:{boots:'#865b42',casual:'#e2dfd5',runner:'#53677f'}});
-export const paletteForPreset=preset=>preset==='vesti_studio'?studioPalette:variantPalette;
+export const studioPalette=Object.freeze({hair:Object.freeze(Object.fromEntries(['original',...Object.keys(studioHairLabels)].map(k=>[k,'#30251f']))),top:{tee:'#b9c9ca',polo:'#3f7483',hoodie:'#596d80'},bottom:{jeans:'#324d60',chino:'#b3a386',shorts:'#65817e'},footwear:{boots:'#865b42',casual:'#e2dfd5',runner:'#53677f'}});
+export const paletteForPreset=preset=>isStudioPreset(preset)?studioPalette:variantPalette;
 export const accessoryOptions=Object.freeze(['glasses','watch','necklace','cap','backpack']);
 export const variantSlots=Object.freeze(Object.keys(variantPalette));
 export function defaultCustomization(preset){
- return {hair:preset==='vesti_studio'?'short':preset==='vesti_female'?'long':'original',top:'tee',bottom:'jeans',footwear:['vesti_female','vesti_studio'].includes(preset)?'casual':'boots',accessories:[],colors:{}};
+ return {hair:preset==='vesti_studio_female'?'longwave':preset==='vesti_studio'?'short':preset==='vesti_female'?'long':'original',top:'tee',bottom:'jeans',footwear:preset==='vesti_female'||isStudioPreset(preset)?'casual':'boots',accessories:[],colors:{}};
 }
 export function sanitizeCustomization(preset,data){
  const result=defaultCustomization(preset);
  for(const slot of variantSlots){
-  if(Object.hasOwn(variantPalette[slot],data?.[slot])&&!(['vesti_female','vesti_studio'].includes(preset)&&slot==='hair'&&data[slot]==='original'))result[slot]=data[slot];
+  if(Object.hasOwn(paletteForPreset(preset)[slot],data?.[slot])&&!((preset==='vesti_female'||isStudioPreset(preset))&&slot==='hair'&&data[slot]==='original'))result[slot]=data[slot];
   if(isHex(data?.colors?.[slot]))result.colors[slot]=data.colors[slot];
  }
  if(result.hair==='original'&&result.colors.hair)result.hair='short';
  result.accessories=accessoryOptions.filter(option=>Array.isArray(data?.accessories)&&data.accessories.includes(option));
- const face=preset==='vesti_studio'?undefined:compactFace(data?.face);if(face)result.face=face;
+ const face=compactFace(data?.face);if(face)result.face=face;
+ const studio=isStudioPreset(preset)?compactStudio(data?.studio):undefined;if(studio)result.studio=studio;
  return result;
 }
 const namedColors=Object.freeze({

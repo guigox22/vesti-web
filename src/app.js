@@ -1,25 +1,26 @@
 import './google-config.js';
+import {isStudioPreset,studioHairLabels,studioOptions,sanitizeStudio,compactStudio} from './studio-config.js?v=15';
 import {createCalendarSession,validDate,eventKeyValid} from './calendar.js?v=10';
 import {planLook,upcomingPlans,plansForEvent} from './calendar-plans.js?v=10';
 import {forecastURL,normalizeForecast,weatherDescription,localDate,nextDates,recommendOutfits} from './recommendations.js?v=11';
 import {environmentFor,sceneLighting,phaseLabel,weatherLabel,environmentIcon} from './environment.js?v=11';
 import {createIdleMotion} from './idle-motion.js?v=11';
-import {createFacialMotion} from './facial-motion.js?v=14';
-import {createStylizedAvatar,createStylizedFaceMotion,releaseStylizedAvatar} from './stylized-avatar.js?v=14';
-import {prepareFace} from './face-geometry.js?v=14';
-import {prepareFaceDetail,setFaceDetail,releaseFaceDetail} from './face-detail.js?v=14';
-import {faceSliderGroups,eyeColors,defaultFace,sanitizeFace,compactFace,applyFaceCustomization} from './face-customization.js?v=14';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=14';
-import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=14';
-import {optionsForCategory,representationFor,representationLabel,resolveWardrobeOutfit} from './wardrobe-3d.js?v=14';
-import {createLookAppearance,verifiedAppearance,appearanceStatus} from './look-snapshot.js?v=14';
+import {createFacialMotion} from './facial-motion.js?v=15';
+import {createStylizedAvatar,createStylizedFaceMotion,releaseStylizedAvatar,applyStylizedAppearance} from './stylized-avatar.js?v=15';
+import {prepareFace} from './face-geometry.js?v=15';
+import {prepareFaceDetail,setFaceDetail,releaseFaceDetail} from './face-detail.js?v=15';
+import {faceSliderGroups,eyeColors,defaultFace,sanitizeFace,compactFace,applyFaceCustomization} from './face-customization.js?v=15';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=15';
+import {openVestiStore,withWardrobeItem,withUpdatedWardrobeItem,withoutWardrobeItem,withCompleteLook,withoutLook,withAvatarSettings,photoFor,isPhoto,StorageConflict} from './storage.js?v=15';
+import {optionsForCategory,representationFor,representationLabel,resolveWardrobeOutfit} from './wardrobe-3d.js?v=15';
+import {createLookAppearance,verifiedAppearance,appearanceStatus} from './look-snapshot.js?v=15';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {paletteForPreset,variantSlots,defaultCustomization,sanitizeCustomization,setVestiVariants,isHex,colorFromName,itemColor,loadVestiTints,prepareVesti,setVestiColors,setVestiPose,releaseVesti} from './vesti-avatar.js?v=14';
+import {paletteForPreset,variantSlots,defaultCustomization,sanitizeCustomization,setVestiVariants,isHex,colorFromName,itemColor,loadVestiTints,prepareVesti,setVestiColors,setVestiPose,releaseVesti} from './vesti-avatar.js?v=15';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 $('#date-label').textContent=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()).toUpperCase();
@@ -121,7 +122,7 @@ function createViewer(containerId,mini=false){
  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})}
  catch(err){
   console.warn('WebGL indisponível neste visualizador',err);
-  return {renderer:null,root:null,animations:[],resize(){},reset(){},playAnimation(){},setModel(_gltf,name){showStaticPreview(el,name.includes('Studio')?'vesti_studio':name.includes('Feminino')?'vesti_female':'vesti')}};
+  return {renderer:null,root:null,animations:[],resize(){},reset(){},playAnimation(){},setModel(_gltf,name){showStaticPreview(el,name.includes('Studio')?(name.includes('Feminino')?'vesti_studio_female':'vesti_studio'):name.includes('Feminino')?'vesti_female':'vesti')}};
  }
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(Math.max(1,el.clientWidth),Math.max(1,el.clientHeight));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;el.appendChild(renderer.domElement);
  const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1.2,0);controls.minDistance=2.7;controls.maxDistance=8;controls.maxPolarAngle=Math.PI*.87;
@@ -141,12 +142,13 @@ function createViewer(containerId,mini=false){
   if(mini)return;
   const button=$('#face-focus');button.disabled=!faceMotion;
   const studio=Boolean(currentModel?.userData?.stylized);
-  button.textContent=faceFocused?'Corpo inteiro':studio?'Ver rosto':'Ver rosto e editar';
-  $('#open-face-editor').textContent=studio?'Ver rosto':'Personalizar rosto';
+  button.textContent=faceFocused?'Corpo inteiro':'Ver rosto e editar';
+  $('#open-face-editor').textContent='Personalizar rosto';
   $('#open-face-editor').disabled=!faceMotion;
   $('#open-face-editor').hidden=faceFocused;
-  $('#face-editor').hidden=!faceFocused||studio;
-  const detail=Boolean(currentModel?.userData?.vesti?.face?.detail);
+  $('#face-editor').hidden=!faceFocused;
+  $('#studio-cosmetics').hidden=!studio;
+  const detail=studio||Boolean(currentModel?.userData?.vesti?.face?.detail);
   $('#face-eye-color-control').hidden=!detail;
   const status=$('#face-detail-status');status.hidden=detail||!faceFocused;
   status.textContent=detail?'':'Personalização de proporções disponível. Este modelo não conseguiu carregar os detalhes independentes dos olhos e da boca.';
@@ -196,7 +198,7 @@ function createViewer(containerId,mini=false){
  setAtmosphere(environment){if(!mini)return;const target=sceneLighting(environment);lightTarget={...target,sky:new THREE.Color(target.sky),ground:new THREE.Color(target.ground),keyColor:new THREE.Color(target.keyColor),fillColor:new THREE.Color(target.fillColor)}},
  setIdleEnabled(enabled){naturalIdle=Boolean(enabled&&idleMotion);idleMotion?.reset();faceMotion?.reset()},
  setModel(gltf,name){if(currentModel){releaseFaceDetail(currentModel);releaseVesti(currentModel);releaseStylizedAvatar(currentModel);scene.remove(currentModel)}currentModel=gltf.scene;mixer=null;idleMotion=createIdleMotion(currentModel);faceMotion=createStylizedFaceMotion(currentModel)||createFacialMotion(currentModel);faceFocused=false;updateFaceButton();naturalIdle=Boolean(idleMotion);api.animations=gltf.animations||[];if(api.animations.length&&!idleMotion)mixer=new THREE.AnimationMixer(currentModel);clock.start();
- currentModel.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);if(!Number.isFinite(max)||max<.00001)throw Error('Modelo sem dimensões válidas');api.baseScale=2.35/max;currentModel.scale.setScalar(api.baseScale);currentModel.userData.vestiBaseScale=api.baseScale;currentModel.position.set(-center.x*api.baseScale,-box.min.y*api.baseScale,-center.z*api.baseScale);scene.add(currentModel);api.root=currentModel;if(mini)homeFit={height:size.y*api.baseScale,width:Math.hypot(size.x,size.z)*api.baseScale};fitCamera();api.playAnimation('idle');$('#model-name').textContent=name;$('#avatar-status').textContent=name;$('#viewer-loading').style.display='none';},
+ currentModel.updateMatrixWorld(true);const box=currentModel.userData.stylized?new THREE.Box3(new THREE.Vector3(-.43,.005,-.33),new THREE.Vector3(.43,2.34,.27)):new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);if(!Number.isFinite(max)||max<.00001)throw Error('Modelo sem dimensões válidas');api.baseScale=2.35/max;currentModel.scale.setScalar(api.baseScale);currentModel.userData.vestiBaseScale=api.baseScale;currentModel.position.set(-center.x*api.baseScale,-box.min.y*api.baseScale,-center.z*api.baseScale);scene.add(currentModel);api.root=currentModel;if(mini)homeFit={height:size.y*api.baseScale,width:Math.hypot(size.x,size.z)*api.baseScale};fitCamera();api.playAnimation('idle');$('#model-name').textContent=name;$('#avatar-status').textContent=name;$('#viewer-loading').style.display='none';},
  playAnimation(name){if(!mixer)return;const clip=api.animations.find(a=>a.name.toLowerCase().includes(name.toLowerCase()));if(!clip)return;mixer.stopAllAction();mixer.clipAction(clip).play();},
 
  };return api
@@ -204,7 +206,7 @@ function createViewer(containerId,mini=false){
 function showStaticPreview(el,key){
  let img=el.querySelector('.static-avatar-preview');
  if(!img){img=document.createElement('img');img.className='static-avatar-preview';el.appendChild(img)}
- img.src=new URL('../modelagem/'+(key==='vesti_studio'?'vesti_studio_preview.webp':key==='vesti_female'?'vesti_avatar_01_feminino_preview.png':'vesti_avatar_01_preview.png'),import.meta.url).href;
+ img.src=new URL('../modelagem/'+(key==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':key==='vesti_studio'?'vesti_studio_preview.webp':key==='vesti_female'?'vesti_avatar_01_feminino_preview.png':'vesti_avatar_01_preview.png'),import.meta.url).href;
  img.alt='Prévia estática do avatar padrão, sem as personalizações';
 }
 const mainViewer=createViewer('main-three'),miniViewer=createViewer('mini-three',true);avatarScenes=[mainViewer,miniViewer];
@@ -220,11 +222,16 @@ const createGLTFLoader=()=>new GLTFLoader().setKTX2Loader(ktx2Loader).setMeshopt
 const avatarPresets={
  vesti:{name:'Vesti Avatar 01 · Masculino',file:'vesti_avatar_01.glb'},
  vesti_female:{name:'Vesti Avatar 01 · Feminino',file:'vesti_avatar_01_feminino.glb'},
- vesti_studio:{name:'Vesti Studio · Estilizado'}
+ vesti_studio:{name:'Vesti Studio · Masculino'},
+ vesti_studio_female:{name:'Vesti Studio · Feminino'}
 };
 let selectedPreset='vesti',generation=0,loadedPreset=null;
 const modelPromises=new Map();
 let customizations=Object.fromEntries(Object.keys(avatarPresets).map(key=>[key,defaultCustomization(key)]));
+let bodyByPreset={};const bodyDefault=()=>({shape:'0',height:'100',animation:'idle'});
+function readBody(){return {shape:$('#body-shape').value,height:$('#height-shape').value,animation:$('#animation-choice').value}}
+function writeBody(key){const b=bodyByPreset[key]||bodyDefault();$('#body-shape').value=b.shape;$('#height-shape').value=b.height;$('#animation-choice').value=b.animation;}
+function rememberBody(){if(Object.hasOwn(avatarPresets,selectedPreset))bodyByPreset[selectedPreset]=readBody()}
 const garmentSlots={'Parte de cima':'#try-top','Parte de baixo':'#try-bottom','Calçado':'#try-shoes','Agasalho':'#try-coat'};
 const config=()=>customizations[selectedPreset];
 function selectionIds(){return [...Object.values(garmentSlots).map(id=>$(id).value),...$$('[data-try-accessory]:checked').map(el=>el.value)].filter(Boolean)}
@@ -264,6 +271,7 @@ function syncFaceControls(value){
   input.closest('.face-field').querySelector('output').textContent=label;
  }
  $('#face-eye-color').value=face.eyeColor;
+ $('#face-eye-color').options[0].textContent=isStudioPreset(selectedPreset)?'Azul acinzentado padrão':eyeColors.original;
 }
 function initFaceEditor(){
  const host=$('#face-field-groups');
@@ -287,19 +295,44 @@ function initFaceEditor(){
  const color=$('#face-eye-color');
  for(const [value,label] of Object.entries(eyeColors))color.append(new Option(label,value));
  color.addEventListener('change',()=>{const c=config();if(!c)return;const face=sanitizeFace(c.face);face.eyeColor=color.value;storeFaceAdjustment(c,face)});
- $('#reset-face').onclick=()=>{const c=config();if(c)storeFaceAdjustment(c,defaultFace())};
+ $('#reset-face').onclick=()=>{const c=config();if(c){delete c.studio;storeFaceAdjustment(c,defaultFace());syncStudioControls(c.studio)}};
  $('#save-face').onclick=()=>$('#save-avatar').click();
+}
+function initStudioControls(){
+ const gallery=$('#studio-hair-grid');
+ for(const [index,[key,label]] of Object.entries(studioHairLabels).entries()){
+  const button=document.createElement('button');button.type='button';button.className='studio-hair-card';button.dataset.studioHair=key;button.setAttribute('aria-pressed','false');
+  const image=document.createElement('span');image.className='studio-hair-thumb';image.style.backgroundPosition=(index%4*100/3)+'% '+(Math.floor(index/4)*100/3)+'%';image.setAttribute('aria-hidden','true');
+  const caption=document.createElement('span');caption.textContent=label;button.append(image,caption);
+  button.addEventListener('click',()=>{const c=config();if(!c||!isStudioPreset(selectedPreset))return;c.hair=key;applyCustomization()});
+  gallery.append(button);
+ }
+ const host=$('#studio-cosmetics');
+ for(const [key,field] of Object.entries(studioOptions)){
+  const row=document.createElement('div');row.className='control-group studio-field';
+  const label=document.createElement('label'),select=document.createElement('select');
+  select.id='studio-'+key;select.dataset.studioField=key;label.htmlFor=select.id;label.textContent=field.label;
+  for(const [value,text] of Object.entries(field.options))select.append(new Option(text,value));
+  select.addEventListener('change',()=>{const c=config();if(!c||!isStudioPreset(selectedPreset))return;const settings=sanitizeStudio(c.studio);settings[key]=select.value;const next=compactStudio(settings);if(next)c.studio=next;else delete c.studio;applyCustomization()});
+  row.append(label,select);host.append(row);
+ }
+}
+function syncStudioControls(value){
+ const studio=sanitizeStudio(value);
+ for(const select of $$('[data-studio-field]'))select.value=studio[select.dataset.studioField];
 }
 function storeFaceAdjustment(c,face){
  const value=compactFace(face);if(value)c.face=value;else delete c.face;
  syncFaceControls(c.face);
- if(loadedPreset===selectedPreset)avatarScenes.forEach(v=>{applyFaceCustomization(v.root,c.face);setFaceDetail(v.root,c.face)});
+ if(loadedPreset===selectedPreset)avatarScenes.forEach(v=>{applyFaceCustomization(v.root,c.face);setFaceDetail(v.root,c.face);applyStylizedAppearance(v.root,c)});
 }
 function applyCustomization(){
  const items=selectedItems(),c=config();
  if(!c){renderOutfitStatus(null,items);return}
- syncFaceControls(c.face);
+ syncFaceControls(c.face);syncStudioControls(c.studio);
+ for(const button of $$('[data-studio-hair]'))button.setAttribute('aria-pressed',String(button.dataset.studioHair===c.hair));
  const result=resolveWardrobeOutfit(c,items,itemColor),effective=result.config;
+ $('#studio-hair-cap-note').hidden=!isStudioPreset(selectedPreset)||!effective.accessories.includes('cap');
  for(const slot of variantSlots){
   const choice=$('#vesti-choice-'+slot),input=$('#vesti-color-'+slot),source=$('#vesti-source-'+slot),linked=result.sources[slot];
   choice.value=effective[slot];choice.disabled=Boolean(linked);
@@ -307,15 +340,21 @@ function applyCustomization(){
   source.textContent=linked?'Do armário':isHex(effective.colors[slot])?'Personalizada':'Original';
  }
  $$('[data-accessory]').forEach(el=>{el.checked=effective.accessories.includes(el.dataset.accessory);el.disabled=Boolean(result.accessorySources[el.dataset.accessory])});
- if(loadedPreset===selectedPreset)avatarScenes.forEach(v=>{setVestiVariants(v.root,effective);setVestiColors(v.root,effective.colors);applyFaceCustomization(v.root,effective.face);setFaceDetail(v.root,effective.face)});
+ if(loadedPreset===selectedPreset)avatarScenes.forEach(v=>{setVestiVariants(v.root,effective);setVestiColors(v.root,effective.colors);applyFaceCustomization(v.root,effective.face);setFaceDetail(v.root,effective.face);applyStylizedAppearance(v.root,effective)});
  renderOutfitStatus(result,items);
 }
 function syncAvatarControls(){
  const bundled=Boolean(config());
  $('#vesti-clothing-options').hidden=!bundled;
- $('#studio-note').hidden=selectedPreset!=='vesti_studio';
- $('#vesti-choice-hair').options[0].hidden=selectedPreset!=='vesti';
- $('#vesti-choice-hair').options[0].disabled=selectedPreset!=='vesti';
+ const studio=isStudioPreset(selectedPreset);
+ $('#studio-note').hidden=!studio;
+ $('#studio-hair-gallery').hidden=!studio;
+ for(const option of $('#vesti-choice-hair').options){
+  const allowed=(!option.dataset.studioOnly||studio)&&(option.value!=='original'||selectedPreset==='vesti');
+  option.hidden=!allowed;option.disabled=!allowed;
+  if(Object.hasOwn(studioHairLabels,option.value))option.textContent=studio?studioHairLabels[option.value]:(option.value==='wavy'?'Ondulado':studioHairLabels[option.value]);
+ }
+ $('#studio-cosmetics').hidden=!studio;
  $('#animation-choice').options[1].disabled=!bundled||!hasWebGL;
  $('#animation-choice').disabled=!hasWebGL;
  if(!bundled)$('#animation-choice').value='idle';
@@ -324,7 +363,7 @@ function syncAvatarControls(){
 }
 function setPreset(key){
  const preset=avatarPresets[key];if(!preset)return;
- const stamp=++generation;selectedPreset=key;$('#avatar-choice').value=key;$('#face-focus').disabled=true;$('#open-face-editor').disabled=true;$('#face-editor').hidden=true;$('#page-provador').classList.remove('face-editing');$('#open-face-editor').hidden=false;
+ const stamp=++generation;selectedPreset=key;writeBody(key);$('#avatar-choice').value=key;$('#face-focus').disabled=true;$('#open-face-editor').disabled=true;$('#face-editor').hidden=true;$('#page-provador').classList.remove('face-editing');$('#open-face-editor').hidden=false;
  $('#avatar-status').textContent='Carregando personagem...';$('#home-viewer-hint').textContent=homeWebGL?'Carregando modelo 3D...':'Prévia estática · WebGL indisponível';$('#viewer-loading').style.display='flex';$('#viewer-loading b').textContent='Carregando '+preset.name;$('#viewer-loading small').textContent='Aguarde um instante.';$('#viewer-loading .loader').hidden=false;$('#retry-avatar').hidden=true;
  syncAvatarControls();
  if(!hasWebGL){
@@ -335,19 +374,19 @@ function setPreset(key){
   $('#reset-view').disabled=true;$('#model-file').disabled=true;$('#model-file').closest('label').classList.add('is-disabled');
   updateAvatarSettings();return;
  }
- if(key!=='vesti_studio'&&!modelPromises.has(key)){
+ if(!isStudioPreset(key)&&!modelPromises.has(key)){
   const url=new URL('./assets/'+preset.file,import.meta.url);url.searchParams.set('v','05');
   const promise=Promise.all([createGLTFLoader().loadAsync(url.href),loadVestiTints()]).then(([model])=>model).catch(err=>{modelPromises.delete(key);throw err});
   modelPromises.set(key,promise);
  }
- (key==='vesti_studio'?Promise.resolve({animations:[]}):modelPromises.get(key)).then(gltf=>{
+ (isStudioPreset(key)?Promise.resolve({animations:[]}):modelPromises.get(key)).then(gltf=>{
   if(stamp!==generation)return;
-  const instantiate=()=>prepareVesti(key==='vesti_studio'?createStylizedAvatar():cloneSkinned(gltf.scene));
+  const instantiate=()=>prepareVesti(isStudioPreset(key)?createStylizedAvatar(key):cloneSkinned(gltf.scene));
   const model=instantiate(),miniScene=instantiate();
   for(const root of [model,miniScene]){
    setVestiVariants(root,resolveWardrobeOutfit(config(),selectedItems(),itemColor).config);
    try{
-    if(key!=='vesti_studio'){prepareFace(root,key,THREE);prepareFaceDetail(root,key,THREE)}
+    if(!isStudioPreset(key)){prepareFace(root,key,THREE);prepareFaceDetail(root,key,THREE)}
    }catch(err){console.warn('Detalhes faciais indisponíveis para este modelo',err)}
   }
   mainViewer.setModel({scene:model,animations:gltf.animations},preset.name);
@@ -364,6 +403,7 @@ function playAvatarAnimation(name){
  if(selectedPreset==='importado'){mainViewer.playAnimation(name);miniViewer.playAnimation(name)}
 }
 function updateAvatarSettings(){
+ rememberBody();
  const shape=Number($('#body-shape').value)/100,height=Number($('#height-shape').value)/100;
  if(loadedPreset===selectedPreset){avatarScenes.forEach(v=>{const r=v.root,base=r?.userData.vestiBaseScale;if(base)r.scale.set(base*(1+shape),base*height,base*(1+shape*.7))});miniViewer.reset();mainViewer.refreshFace?.()}
  $('#body-output').textContent=shape===0?'Padrão':shape<0?'Mais esguio':'Mais largo';$('#height-output').textContent=Math.round(height*100)+'%';
@@ -372,11 +412,11 @@ function restoreAvatarSettings(){
  const saved=data.avatarSettings;
  for(const key of Object.keys(avatarPresets))customizations[key]=sanitizeCustomization(key,saved.customizations?.[key]||(key==='vesti'?{colors:saved.outfitColors}:null));
  const key=saved.preset==='feminino'?'vesti_female':Object.hasOwn(avatarPresets,saved.preset)?saved.preset:'vesti';
- if(saved.shape!==undefined)$('#body-shape').value=saved.shape;if(saved.height!==undefined)$('#height-shape').value=saved.height;
- $('#animation-choice').value=saved.animation==='vesti_pose'?'vesti_pose':'idle';
+ bodyByPreset=structuredClone(saved.bodyByPreset||{});
+ if(!bodyByPreset[key])bodyByPreset[key]={shape:saved.shape??'0',height:saved.height??'100',animation:saved.animation==='vesti_pose'?'vesti_pose':'idle'};
  setPreset(key);updateAvatarSettings();
 }
-initFaceEditor();
+initFaceEditor();initStudioControls();
 restoreAvatarSettings();
 $('#avatar-choice').addEventListener('change',e=>setPreset(e.target.value));
 $('#retry-avatar').onclick=()=>setPreset($('#avatar-choice').value);
@@ -398,7 +438,7 @@ $$('[data-accessory]').forEach(el=>el.addEventListener('change',()=>{
 $('#reset-vesti-colors').onclick=()=>{if(config())config().colors={};applyCustomization();toast('Cores originais restauradas. A seleção do armário continua ativa.')};
 Object.values(garmentSlots).forEach(id=>$(id).addEventListener('change',applyCustomization));
 ['body-shape','height-shape'].forEach(id=>document.getElementById(id).addEventListener('input',updateAvatarSettings));
-$('#animation-choice').addEventListener('change',e=>playAvatarAnimation(e.target.value));
+$('#animation-choice').addEventListener('change',e=>{rememberBody();playAvatarAnimation(e.target.value)});
 $('#model-file').addEventListener('change',e=>{
  const file=e.target.files?.[0];if(!file||!hasWebGL)return;
  if(!file.name.toLowerCase().endsWith('.glb')){toast('Selecione um arquivo GLB com texturas incorporadas.');return}
@@ -412,14 +452,14 @@ $('#model-file').addEventListener('change',e=>{
 $('#reset-view').onclick=()=>mainViewer.reset();
 const resetAvatar=()=>{
  const key=$('#avatar-choice').value;customizations[key]=defaultCustomization(key);
- $('#body-shape').value='0';$('#height-shape').value='100';$('#animation-choice').value='idle';
+ bodyByPreset[key]=bodyDefault();writeBody(key);
  if(selectedPreset!==key||loadedPreset!==key)setPreset(key);else{applyCustomization();updateAvatarSettings();playAvatarAnimation('idle')}
 };
 $('#reset-avatar').onclick=resetAvatar;$('#reset-avatar-top').onclick=resetAvatar;
 $('#save-avatar').onclick=async()=>{
  if(selectedPreset==='importado'){toast('O GLB importado ainda não pode ser salvo. Selecione um dos avatares Vesti para salvar a configuração.');return}
  const button=$('#save-avatar'),faceButton=$('#save-face');button.disabled=faceButton.disabled=true;
- const settings={build:'0.6.0',customizations,preset:selectedPreset,shape:$('#body-shape').value,height:$('#height-shape').value,animation:$('#animation-choice').value};
+ const settings={build:'0.6.0',customizations,bodyByPreset,preset:selectedPreset,shape:$('#body-shape').value,height:$('#height-shape').value,animation:$('#animation-choice').value};
  try{if(await persistChange(current=>withAvatarSettings(current,settings)))toast(accountMode?'Configuração dos personagens salva na sua conta.':'Configuração dos personagens salva neste dispositivo.')}finally{button.disabled=faceButton.disabled=false}
 };
 $('#reference-photos').onchange=e=>{const files=[...e.target.files].slice(0,4);$('#photo-preview').innerHTML='';files.forEach(f=>{const img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt='Foto de referência';$('#photo-preview').append(img)});if(files.length)toast('Fotos carregadas localmente. Ainda não foram enviadas para geração do avatar.')};$('#avatar-provider').onclick=()=>window.open('https://avatarsdk.com/metaperson-creator/','_blank','noopener');
@@ -544,7 +584,7 @@ function restoreLook(id){
  const preset=appearance?.preset||(config()?selectedPreset:$('#avatar-choice').value);
  if(appearance){
   customizations[preset]=structuredClone(appearance.manual);
-  $('#body-shape').value=appearance.shape;$('#height-shape').value=appearance.height;$('#animation-choice').value=appearance.animation;
+  bodyByPreset[preset]={shape:String(appearance.shape),height:String(appearance.height),animation:appearance.animation};
  }
  populateTryOn([...entries.keys()],false);
  setPreset(preset);updateAvatarSettings();navigate('provador');
@@ -879,7 +919,7 @@ $('#cloud-import').onclick=async()=>{
  if(!confirm('Importar '+local.wardrobe.length+' peça(s), '+local.looks.length+' look(s) e os ajustes deste navegador para sua conta Google? As fotos serão enviadas para o banco privado da conta. A cópia local será preservada.'))return;
  if(await persistChange(()=>structuredClone(local))){
   archivedEntries=new Map();lookContext=null;suggestedDate='';suggestedEvent=null;suggestedFromAgenda=false;populateTryOn([],false);
-  $('#body-shape').value='0';$('#height-shape').value='100';$('#animation-choice').value='idle';restoreAvatarSettings();renderWardrobe();renderLooks();
+  restoreAvatarSettings();renderWardrobe();renderLooks();
   toast('Dados locais importados para sua conta Google!');renderAccountStatus();
  }
 };

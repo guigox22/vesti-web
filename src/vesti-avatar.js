@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 // Both bundled avatars share a tagged, skinned modular wardrobe.
 // The neutral UV-aligned albedos preserve fabric details when changing colours.
-import {basePalette,variantSlots,isHex} from './avatar-config.js?v=14';
-export {basePalette,variantPalette,paletteForPreset,accessoryOptions,variantSlots,defaultCustomization,sanitizeCustomization,isHex,colorFromName,itemColor} from './avatar-config.js?v=14';
+import {basePalette,variantSlots,isHex} from './avatar-config.js?v=15';
+export {basePalette,variantPalette,paletteForPreset,accessoryOptions,variantSlots,defaultCustomization,sanitizeCustomization,isHex,colorFromName,itemColor} from './avatar-config.js?v=15';
 export function setVestiVariants(root,config){
  for(const {object,slot,choice} of root?.userData.vesti?.variants||[]){
   if(slot==='head')object.visible=choice===(config.hair==='original'?'original':'scalp');

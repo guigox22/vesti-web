@@ -110,6 +110,26 @@ test('Studio saves its own revision, outfit and selected preset without altering
  assert.equal(saved.appearance.modelRevision,'vesti-studio-v01');
  assert.deepEqual(verifiedAppearance(store.state.looks[0]),saved.appearance);
  assert.equal(verifiedAppearance({...saved,appearance:{...saved.appearance,modelRevision:MODEL_REVISION}}),null);
- assert.throws(()=>createLookAppearance({...studio,manual:{...studio.manual,face:{noseWidth:30}}},[]),/incompatível/);
+ assert.equal(createLookAppearance({...studio,manual:{...studio.manual,face:{noseWidth:30}}},[]).manual.face.noseWidth,30);
+ store.close();
+});
+
+test('Studio female and male customizations persist separately with new hair and validated appearance',async()=>{
+ const factory=new IDBFactory();let store=await open(factory);
+ const female={...makeSettings('vesti_studio_female'),manual:{...defaultCustomization('vesti_studio_female'),hair:'braids',colors:{hair:'#734d2d'},face:{noseWidth:40,eyeColor:'verde'},studio:{skin:'deep',lips:'berry',earrings:'hoop',freckles:'light'}}};
+ const male={...makeSettings('vesti_studio'),manual:{...defaultCustomization('vesti_studio'),hair:'afro',face:{browShape:-65},studio:{beard:'goatee'}}};
+ await store.save(withAvatarSettings(store.state,{preset:female.preset,bodyByPreset:{vesti_studio:{shape:5,height:104,animation:'vesti_pose'},vesti_studio_female:{shape:-3,height:97,animation:'idle'}},customizations:{vesti_studio:male.manual,vesti_studio_female:female.manual}}));
+ await store.save(withCompleteLook(store.state,[],female,'Studio feminino'));
+ await store.save(withCompleteLook(store.state,[],male,'Studio masculino'));
+ const saved=structuredClone(store.state.looks);store.close();store=await open(factory);
+ assert.equal(store.state.avatarSettings.preset,'vesti_studio_female');assert.equal(store.state.avatarSettings.bodyByPreset.vesti_studio.height,'104');assert.equal(store.state.avatarSettings.bodyByPreset.vesti_studio_female.shape,'-3');
+ assert.equal(store.state.avatarSettings.customizations.vesti_studio_female.studio.earrings,'hoop');
+ assert.equal(store.state.avatarSettings.customizations.vesti_studio_female.face.noseWidth,40);assert.equal(store.state.avatarSettings.customizations.vesti_studio.face.browShape,-65);assert.equal(store.state.avatarSettings.customizations.vesti_studio.studio.beard,'goatee');
+ assert.deepEqual(store.state.looks,saved);
+ const a=verifiedAppearance(saved.find(l=>l.name==='Studio feminino'));assert.equal(a.modelRevision,'vesti-studio-female-v01');assert.equal(a.manual.hair,'braids');assert.equal(a.manual.studio.skin,'deep');assert.equal(a.version,2);
+ const b=verifiedAppearance(saved.find(l=>l.name==='Studio masculino'));assert.equal(b.manual.hair,'afro');assert.equal(b.manual.studio.beard,'goatee');
+ assert.throws(()=>createLookAppearance({...female,manual:{...female.manual,studio:{skin:'bad'}}},[]),/incompatível/);
+ assert.throws(()=>createLookAppearance({...female,preset:'vesti_female'},[]),/incompatível/);
+ const old=createLookAppearance(makeSettings('vesti_studio'),[]);assert.equal(old.version,1);assert.equal(old.modelRevision,'vesti-studio-v01');
  store.close();
 });

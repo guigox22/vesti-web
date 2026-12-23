@@ -1,27 +1,30 @@
-import {canonicalFace,compactFace} from './face-customization.js?v=14';
+import {isStudioPreset,canonicalStudio,compactStudio} from './studio-config.js?v=15';
+import {canonicalFace,compactFace} from './face-customization.js?v=15';
 // Versioned look appearance. Compatible only with the bundled Vesti geometry revision.
-import {variantPalette,variantSlots,accessoryOptions,isHex,itemColor} from './avatar-config.js?v=14';
-import {resolveWardrobeOutfit} from './wardrobe-3d.js?v=14';
+import {paletteForPreset,variantSlots,accessoryOptions,isHex,itemColor} from './avatar-config.js?v=15';
+import {resolveWardrobeOutfit} from './wardrobe-3d.js?v=15';
 
 export const LOOK_VERSION=2, LEGACY_LOOK_VERSION=1, MODEL_REVISION='vesti-avatar-01-v05', STUDIO_MODEL_REVISION='vesti-studio-v01';
-const revisionFor=preset=>preset==='vesti_studio'?STUDIO_MODEL_REVISION:MODEL_REVISION;
+export const STUDIO_FEMALE_REVISION='vesti-studio-female-v01';
+const revisionFor=preset=>preset==='vesti_studio_female'?STUDIO_FEMALE_REVISION:preset==='vesti_studio'?STUDIO_MODEL_REVISION:MODEL_REVISION;
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
-const validPreset=preset=>preset==='vesti'||preset==='vesti_female'||preset==='vesti_studio';
+const validPreset=preset=>preset==='vesti'||preset==='vesti_female'||isStudioPreset(preset);
 function canonicalConfig(preset,value){
  if(!record(value)||!record(value.colors)||!Array.isArray(value.accessories))return null;
  const result={};
  for(const slot of variantSlots){
-  if(typeof value[slot]!=='string'||!Object.hasOwn(variantPalette[slot],value[slot]))return null;
+  if(typeof value[slot]!=='string'||!Object.hasOwn(paletteForPreset(preset)[slot],value[slot]))return null;
   result[slot]=value[slot];
  }
- if(['vesti_female','vesti_studio'].includes(preset)&&result.hair==='original')return null;
+ if((preset==='vesti_female'||isStudioPreset(preset))&&result.hair==='original')return null;
  if(Object.entries(value.colors).some(([slot,color])=>!variantSlots.includes(slot)||!isHex(color)))return null;
  if(result.hair==='original'&&value.colors.hair)return null;
  if(value.accessories.some(x=>!accessoryOptions.includes(x))||new Set(value.accessories).size!==value.accessories.length)return null;
  result.accessories=accessoryOptions.filter(x=>value.accessories.includes(x));
  result.colors={};for(const slot of variantSlots)if(Object.hasOwn(value.colors,slot))result.colors[slot]=value.colors[slot].toLowerCase();
  const face=canonicalFace(value.face);if(!face)return null;
- const nonNeutral=compactFace(face);if(preset==='vesti_studio'&&nonNeutral)return null;if(nonNeutral)result.face=nonNeutral;
+ const nonNeutral=compactFace(face);if(nonNeutral)result.face=nonNeutral;
+ const studio=canonicalStudio(value.studio);if(!studio||(!isStudioPreset(preset)&&value.studio!==undefined))return null;const extras=compactStudio(studio);if(extras)result.studio=extras;
  return result;
 }
 function slider(value,min,max){
@@ -46,7 +49,7 @@ export function createLookAppearance(settings,items){
  if(!manual||shape===null||height===null||!['idle','vesti_pose'].includes(animation)||!selectableItems(items))throw Error('Configuração de personagem incompatível com um look completo.');
  const effective=canonicalConfig(preset,resolveWardrobeOutfit(manual,items,itemColor).config);
  if(!effective)throw Error('Combinação 3D inválida.');
- return {version:manual.face?LOOK_VERSION:LEGACY_LOOK_VERSION,modelRevision:revisionFor(preset),preset,shape,height,animation,manual,effective};
+ return {version:manual.face||manual.studio?LOOK_VERSION:LEGACY_LOOK_VERSION,modelRevision:revisionFor(preset),preset,shape,height,animation,manual,effective};
 }
 // Old/unknown/inconsistent appearance never blocks the library: its historical
 // pieces remain usable. Exact restoration is only advertised after verification.

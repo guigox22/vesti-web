@@ -27,6 +27,7 @@ export function representationLabel(item){
 export function resolveWardrobeOutfit(manual,items,colorOf){
  const config={...manual,colors:{...manual.colors},accessories:[...manual.accessories]};
  if(manual.face)config.face={...manual.face};
+ if(manual.studio)config.studio={...manual.studio};
  const sources={},accessorySources={},statuses=[];
  const sorted=[...items].filter(Boolean).sort((a,b)=>Number(a.category==='Agasalho')-Number(b.category==='Agasalho'));
  for(const item of sorted){

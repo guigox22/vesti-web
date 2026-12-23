@@ -1,13 +1,14 @@
-import {compactFace} from './face-customization.js?v=14';
-import {normalizeRepresentation} from './wardrobe-3d.js?v=14';
-import {createLookAppearance} from './look-snapshot.js?v=14';
+import {isStudioPreset,compactStudio} from './studio-config.js?v=15';
+import {compactFace} from './face-customization.js?v=15';
+import {normalizeRepresentation} from './wardrobe-3d.js?v=15';
+import {createLookAppearance} from './look-snapshot.js?v=15';
 // Vesti 0.6.0: versioned local persistence, independent from the UI/Three.js.
 // The three legacy localStorage keys are read once; never overwritten automatically.
 export const DB_NAME='vesti-local', DB_VERSION=1, SCHEMA_VERSION=1;
 const STORE='documents', KEY='state';
 const LEGACY={wardrobe:'vestiWardrobe',looks:'vestiLooks',avatarSettings:'vestiAvatarSettings'};
 const CATEGORIES=new Set(['Parte de cima','Parte de baixo','Calçado','Acessório','Agasalho','Sem categoria']);
-const PRESETS=['vesti','vesti_female','vesti_studio'];
+const PRESETS=['vesti','vesti_female','vesti_studio','vesti_studio_female'];
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const string=(v,fallback='')=>typeof v==='string'&&v.trim()?v.trim():fallback;
 const color=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:null;
@@ -23,8 +24,10 @@ function normalizeSettings(value){
  if(!record(value))return {};
  const clamp=(v,lo,hi,fallback)=>typeof v==='number'||typeof v==='string'&&v.trim()!==''?Number.isFinite(Number(v))?String(Math.min(hi,Math.max(lo,Number(v)))):fallback:fallback;
  const customizations={};
- for(const k of PRESETS){const c=value.customizations?.[k];if(!record(c))continue;const sanitized={colors:normalizeColors(c.colors),accessories:Array.isArray(c.accessories)?c.accessories.filter(x=>typeof x==='string'):[]};for(const slot of keys)if(typeof c[slot]==='string')sanitized[slot]=c[slot];const face=k==='vesti_studio'?undefined:compactFace(c.face);if(face)sanitized.face=face;customizations[k]=sanitized}
- return {build:'0.6.0',preset:value.preset==='feminino'?'vesti_female':PRESETS.includes(value.preset)?value.preset:'vesti',shape:clamp(value.shape,-8,8,'0'),height:clamp(value.height,90,110,'100'),animation:value.animation==='vesti_pose'?'vesti_pose':'idle',customizations,outfitColors:normalizeColors(value.outfitColors)};
+ for(const k of PRESETS){const c=value.customizations?.[k];if(!record(c))continue;const sanitized={colors:normalizeColors(c.colors),accessories:Array.isArray(c.accessories)?c.accessories.filter(x=>typeof x==='string'):[]};for(const slot of keys)if(typeof c[slot]==='string')sanitized[slot]=c[slot];const face=compactFace(c.face);if(face)sanitized.face=face;const studio=isStudioPreset(k)?compactStudio(c.studio):undefined;if(studio)sanitized.studio=studio;customizations[k]=sanitized}
+ const normalized={build:'0.6.0',preset:value.preset==='feminino'?'vesti_female':PRESETS.includes(value.preset)?value.preset:'vesti',shape:clamp(value.shape,-8,8,'0'),height:clamp(value.height,90,110,'100'),animation:value.animation==='vesti_pose'?'vesti_pose':'idle',customizations,outfitColors:normalizeColors(value.outfitColors)};
+ const bodyByPreset={};for(const key of PRESETS){const b=value.bodyByPreset?.[key];if(record(b))bodyByPreset[key]={shape:clamp(b.shape,-8,8,'0'),height:clamp(b.height,90,110,'100'),animation:b.animation==='vesti_pose'?'vesti_pose':'idle'}}
+ if(Object.keys(bodyByPreset).length)normalized.bodyByPreset=bodyByPreset;return normalized;
 }
 function parse(raw,label,issues){
  if(raw===null||raw===undefined)return undefined;

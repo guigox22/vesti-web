@@ -1,6 +1,14 @@
-# Vesti Web — versão 0.14.0
+# Vesti Web — versão 0.15.0
 
 Protótipo web responsivo com foco no provador 3D e na personalização híbrida.
+
+## Vesti Studio — masculino e feminino personalizáveis (0.15.0)
+
+- Quatro personagens disponíveis. O Studio feminino possui silhueta, rosto e cílios distintos, com o mesmo sistema de roupas e acessórios do Studio masculino. Selecione o personagem no Provador. A versão realista permanece disponível.
+- 16 opções de cabelo (incluindo sem cabelo), com cor livre, seleção por lista ou galeria de miniaturas renderizadas do próprio modelo. Todos os estilos podem ser utilizados nas duas versões Studio. Boné oculta o penteado enquanto estiver equipado.
+- **Ver rosto e editar** permite 16 ajustes geométricos de olhos, sobrancelhas, nariz, boca, queixo e formato do rosto; oferece seis cores de íris, oito opções de tom de pele, seis cores de lábio, seis configurações de sobrancelha, quatro estilos de barba/bigode, três intensidades de sardas e três opções de brinco. Os controles são estilizados e não uma reprodução fotográfica.
+- As alterações de forma, cores e acessórios são aplicadas à miniatura e ao provador, sem alterar o modelo realista. Cada personagem tem sua própria configuração de rosto, cabelo, roupa, altura, silhueta e pose; os looks capturam os novos ajustes e os looks 0.14 continuam compatíveis. A sincronização em nuvem depende da ativação já documentada. A prévia estática continua sem alterações quando WebGL não está disponível.
+- O modelo foi gerado por código, com renderizações de verificação para os 16 penteados e ambos os personagens. Desempenho em aparelhos físicos e roupas femininas adicionais (saias, vestidos etc.) ainda precisam de trabalho.
 
 ## Vesti Studio — teste de direção artística (0.14.0)
 

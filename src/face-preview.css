@@ -66,3 +66,14 @@
  .face-editing #main-three{height:clamp(120px,45dvh,220px)}
  .face-editing .viewer-card{top:env(safe-area-inset-top,0px)}
 }
+
+.studio-cosmetics[hidden]{display:none!important}.studio-field{padding:0 12px;margin:12px 0}.studio-field select{width:100%;min-height:44px;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--white,#191d23);color:var(--ink,#e7eaee);padding:8px 10px}@media(max-width:850px){.studio-field select{font-size:16px}}
+
+.studio-hair-gallery[hidden]{display:none!important}
+.studio-hair-gallery{margin:12px 0}
+.studio-hair-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:9px}
+.studio-hair-card{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;min-width:0;padding:4px;border:1px solid var(--line);border-radius:9px;background:#15191e;color:var(--ink);font:600 10px/1.25 'DM Sans',sans-serif;text-align:center;cursor:pointer;min-height:44px}
+.studio-hair-card[aria-pressed=true]{border-color:var(--green);background:#164263}
+.studio-hair-card:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.studio-hair-thumb{display:block;width:100%;aspect-ratio:1;background-image:url('../modelagem/vesti_studio_hair.webp');background-size:400% 400%;background-repeat:no-repeat;border-radius:6px;background-color:#202832}
+@media(max-width:700px){.studio-hair-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.studio-hair-card{font-size:10px}}

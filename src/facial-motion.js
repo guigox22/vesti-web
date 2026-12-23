@@ -1,5 +1,5 @@
-import {jawOpenDelta} from './face-jaw.js?v=14';
-import {updateFaceDetail} from './face-detail.js?v=14';
+import {jawOpenDelta} from './face-jaw.js?v=15';
+import {updateFaceDetail} from './face-detail.js?v=15';
 // The two Vesti scans have a single textured facial surface, not separate
 // eyelids, eyeballs or teeth. Localized blend shapes approximate expressions
 // while retaining the original atlas, skeleton and hair variants.
