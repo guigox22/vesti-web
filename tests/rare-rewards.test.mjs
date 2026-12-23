@@ -119,7 +119,7 @@ test('real Three: new scenery reflects game state and decor is only shown when e
  assert.equal(layer.children[0].position.x,p.dropX);assert.equal(layer.children[0].position.z,p.dropZ);
  park.missions.update(createMission('fishing','f'),0);assert.equal(layer.children.length,4);
  park.missions.update(createMission('aurora','a'),0);assert.equal(layer.children.length,10);
- const home=createVestiWorld(THREE,new THREE.Scene());home.apply({place:'indoor',progress:{equipped:['moonLamp','fishTank','auroraTrophy']}});
+ const home=createVestiWorld(THREE,new THREE.Scene());home.apply({place:'indoor',progress:{owned:['moonLamp','fishTank','auroraTrophy'],equipped:['moonLamp','fishTank','auroraTrophy']}});
  for(const k of ['moonLamp','fishTank','auroraTrophy'])assert.equal(home.objects[k].visible,true);
  home.apply({place:'indoor',progress:{equipped:[]}});for(const k of ['moonLamp','fishTank','auroraTrophy'])assert.equal(home.objects[k].visible,false);
 });

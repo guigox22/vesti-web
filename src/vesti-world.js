@@ -1,5 +1,6 @@
-import {createEstateVisuals} from './estate-visuals.js?v=32';
-import {normalizeLand,HOME_POND,pondSize,HOME_TREES,EXTRA_TREES,GARAGE,FIELD_FENCES} from './home-land.js?v=32';
+import {createEstateVisuals} from './estate-visuals.js?v=33';
+import {normalizeLand,garageStage,HOME_POND,pondSize,HOME_TREES,EXTRA_TREES,GARAGE,FIELD_FENCES} from './home-land.js?v=33';
+import {hasDog,normalizeWorld} from './world-state.js?v=33';
 // Original little Vesti home and dog built from reusable geometry.
 // House, ground and pet are fixed objects in one world; the camera orbits them.
 export function createVestiWorld(THREE,scene){
@@ -122,7 +123,7 @@ export function createVestiWorld(THREE,scene){
  const fur=material(0xbc8758),lightFur=material(0xf3dfbf),earFur=material(0x79533e),noseMat=material(0x28282b,.4),eyeMat=material(0x17181c,.28),white=material(0xffffff),collar=material(0x60a39a),tag=material(0xf2c465,.4);
  const shadow=shape(pet,new THREE.CircleGeometry(.25,32),new THREE.MeshBasicMaterial({color:0x1e2b27,transparent:true,opacity:.18,depthWrite:false}),0,.006,0,1,1,.74);shadow.rotation.x=-Math.PI/2;
  const dog=group(pet),torso=group(dog,0,.265,-.035);
- ell(torso,fur,0,0,0,.136,.145,.229);ell(torso,lightFur,0,-.015,.135,.115,.115,.12);
+ const bodyFur=ell(torso,fur,0,0,0,.136,.145,.229);ell(torso,lightFur,0,-.015,.135,.115,.115,.12);
  const paws=[];
  for(const s of [-1,1])for(const f of [-1,1]){
   const leg=group(dog,s*.095,.20,f*.13-.035);paws.push(leg);
@@ -130,16 +131,21 @@ export function createVestiWorld(THREE,scene){
  }
  const neck=group(dog,0,.36,.135);ell(neck,fur,0,-.02,-.012,.104,.109,.098);
  tube(neck,collar,0,-.036,0,.105,.043);ell(neck,tag,0,-.065,.10,.027,.034,.011);
- const head=group(neck,0,.09,.024);ell(head,fur,0,.025,0,.161,.15,.141);
- ell(head,lightFur,0,-.018,.105,.103,.076,.080);ell(head,noseMat,0,.006,.169,.04,.027,.023);
+ const head=group(neck,0,.09,.024);const skull=ell(head,fur,0,.025,0,.161,.15,.141);
+ const muzzle=ell(head,lightFur,0,-.018,.105,.103,.076,.080),nose=ell(head,noseMat,0,.006,.169,.04,.027,.023);
  const mouth=ell(head,noseMat,0,-.045,.16,.041,.012,.014);
- const ears=[];
+ const ears=[],flops=[],points=[],fluff=[],spots=[];
  for(const s of [-1,1]){
-  const e=group(head,s*.135,.055,-.01);ears.push(e);const flop=ell(e,earFur,s*.026,-.070,.003,.062,.123,.050);flop.rotation.z=s*.24;
+  const e=group(head,s*.135,.055,-.01);ears.push(e);const flop=ell(e,earFur,s*.026,-.070,.003,.062,.123,.050);flop.rotation.z=s*.24;flops.push(flop);
+  const pointed=shape(e,new THREE.CylinderGeometry(0,1,1,12),earFur,s*.007,.093,-.004,.065,.192,.065);points.push(pointed);
+  const inner=shape(e,new THREE.CylinderGeometry(0,1,1,12),lightFur,s*.007,.093,.025,.043,.119,.026);points.push(inner);
   ell(head,lightFur,s*.079,.05,.103,.053,.058,.044);
   ell(head,eyeMat,s*.079,.052,.137,.024,.028,.015);ell(head,white,s*.084,.062,.148,.008,.008,.004);
   ell(head,earFur,s*.081,.094,.110,.036,.012,.015);
  }
+ // Distinct coats, head shapes, ears, snouts, paws and body proportions.
+ for(let i=0;i<12;i++){const a=i*2.399;fluff.push(ell(head,i%3?fur:lightFur,Math.cos(a)*.127,.035+(i%3-.7)*.095,Math.sin(a)*.105,.067,.077,.068))}
+ for(let i=0;i<12;i++){const a=i*2.399;spots.push(ell(torso,earFur,Math.cos(a)*.131,Math.sin(a)*.138,-.16+i/11*.32,.033,.038,.052))}
  const tail=group(torso,0,.05,-.17);const tuft=ell(tail,fur,0,.084,-.056,.049,.116,.048);tuft.rotation.x=-.52;
  ell(tail,lightFur,0,.158,-.096,.045,.055,.048);
  // The cabin sits on a solid dry plot. The water is physically separate.
@@ -195,9 +201,9 @@ export function createVestiWorld(THREE,scene){
    for(const y of [.34,.73])box(g,mat,f.x,y,f.z,alongX?length:.08,.085,alongX?.08:length);
   }
  }
- for(let i=0;i<9;i++){const x=6.3+i*.33,z=4.65;ell(fenceStages[1],green,x,.15,z,.20,.18,.15);ell(fenceStages[1],i%2?flower:blossom,x,.31,z,.095,.08,.09)}
- for(const x of [5.72,6.36]){box(fenceStages[2],fenceWhite,x,1.07,5.15,.105,2.14,.105);for(let i=0;i<5;i++)ell(fenceStages[2],green,x+.09*Math.sin(i),.4+i*.35,5.15,.18,.19,.16)}
- box(fenceStages[2],fenceWhite,6.04,2.13,5.15,.84,.12,.13);
+ for(let i=0;i<9;i++){const x=9.0+i*.33,z=8.05;ell(fenceStages[1],green,x,.15,z,.20,.18,.15);ell(fenceStages[1],i%2?flower:blossom,x,.31,z,.095,.08,.09)}
+ for(const x of [4.3,4.94]){box(fenceStages[2],fenceWhite,x,1.07,5.95,.105,2.14,.105);for(let i=0;i<5;i++)ell(fenceStages[2],green,x+.09*Math.sin(i),.4+.35*i,5.95,.18,.19,.16)}
+ box(fenceStages[2],fenceWhite,4.62,2.13,5.95,.84,.12,.13);
  const gx=GARAGE.x,gz=GARAGE.z,gw=GARAGE.w,gd=GARAGE.d,g1=garageStages[0],g2=garageStages[1];
  box(g1,material(0x9da6a0),gx,.035,gz,gw,.07,gd);box(g1,path,gx,.012,gz+gd/2+.42,gw,.024,.85);
  for(const sx of [-1,1])for(const sz of [-1,1])box(g1,oak,gx+sx*(gw/2-.13),1.15,gz+sz*(gd/2-.13),.18,2.30,.18);
@@ -217,29 +223,52 @@ export function createVestiWorld(THREE,scene){
   sideWalls[0].visible=p.x>=-3.72;sideWalls[1].visible=p.x<=3.72;
  }
  const estate=createEstateVisuals(THREE,{garden,indoor,rearWall,mainTree,pet,head,torso,group,shape,box,ell,tube,material});
- let elapsed=0,joy=-1;
+ // The original ornamental tree variations are fixed scenery assets now.
+ for(const [index,variant] of [[4,4],[5,6],[6,7],[7,8],[8,9],[9,10]]){const detail=group(trees[index]);detail.scale.setScalar(HOME_TREES[index][2]/2.8);estate.decorateTree(detail,variant)}
+ let elapsed=0,joy=-1,breed='mixed';
  const coats={sable:[0xbc8758,0xf3dfbf,0x79533e],cream:[0xe2c69a,0xfff0d5,0xc2a275],charcoal:[0x595d60,0xd6d7d7,0x33383c]};
  function apply(value){
-  pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';garden.visible=!indoor.visible;
-  const land=normalizeLand(value.land);outdoor.visible=!indoor.visible&&land.house<4;pet.visible=land.pet>0;pet.scale.setScalar(land.pet>=3?1.18+Math.max(0,land.pet-3)*.018:1);
+  value=normalizeWorld(value);pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';garden.visible=!indoor.visible;
+  const land=normalizeLand(value.land),g=garageStage(land);outdoor.visible=!indoor.visible&&land.house<4;pet.visible=hasDog(value);
   estate.apply(land,value.place);
-  collar.color.set(land.pet>=3?0xd5ad53:land.pet>=2?0x8f87cf:0x60a39a);
+  collar.color.set(0x60a39a);
+  // Habitat furniture is independent of unlocking or choosing a dog.
   petComfort.visible=land.pet>=2;petLuxury.visible=land.pet>=3;
   houseStages.forEach((g,i)=>g.visible=land.house<4&&land.house>i);
   cabinWall.color.set(land.house>=3?0xb89e7d:land.house>=2?0xba825b:0x946d4e);
   cabinRoof.color.set(land.house>=3?0x38555b:land.house>=2?0x31575e:0x364c50);cabinTrim.color.set(land.house>=2?0xfff4d9:0xf5eee3);
-  mainTree.scale.setScalar(1+Math.min(land.tree,3)*.075+Math.max(0,land.tree-3)*.045);treeFlowers.visible=land.tree>=1&&land.tree<4;treeFruit.visible=land.tree>=2&&land.tree<4;
-  newTrees.forEach((g,i)=>g.visible=land.tree>=i+2);
+  mainTree.scale.setScalar(1);treeFlowers.visible=true;treeFruit.visible=true;newTrees.forEach(t=>t.visible=false);
   const size=pondSize(land);pondBank.scale.set(size.rx+.26,size.rz+.24,1);pondWater.scale.set(size.rx,size.rz,1);
   pondStones.forEach((o,i)=>{const a=i*Math.PI/4;o.position.x=HOME_POND.x+Math.cos(a)*(size.rx+.05);o.position.z=HOME_POND.z+Math.sin(a)*(size.rz+.01)});
   pondExtras.forEach((g,i)=>g.visible=land.pond>i);fenceStages[0].visible=land.field===1;fenceStages[1].visible=land.field>=2;fenceStages[2].visible=land.field>=3;
-  garageStages.forEach((g,i)=>g.visible=land.garage<3&&land.garage>i);
+  garageStages.forEach((root,i)=>root.visible=g<3&&g>i);
   const equipped=value.progress?.equipped||[];
   rewardPlant.visible=equipped.includes('crystalPlant');
   moonLamp.visible=equipped.includes('moonLamp');fishTank.visible=equipped.includes('fishTank');auroraTrophy.visible=equipped.includes('auroraTrophy');
   rug.color.set(equipped.includes('neonRug')?0x51437f:equipped.includes('sunsetRug')?0xc97d50:0xc8d7c8);
   line.color.set(equipped.includes('neonRug')?0xc38cff:equipped.includes('sunsetRug')?0xf3ce89:0x9cafad);line.emissive?.set(equipped.includes('neonRug')?0x5f268e:0x000000);
-  const colors=coats[value.petCoat]||coats.sable;[fur,lightFur,earFur].forEach((m,i)=>m.color.set(colors[i]));
+  breed=value.petBreed;
+  const spec={
+   mixed:[1,1,1,1,1,0,0,null],shihTzu:[.90,.83,1.12,.56,.95,0,1,[0xd6b38e,0xffebcf,0xb1957c]],
+   beagle:[1.10,1.12,.94,1.26,1.18,0,0,[0xb67c42,0xffeddb,0x563927]],
+   pug:[.86,.88,1.16,.53,.65,0,0,[0xcda878,0x49382e,0x543e35]],
+   corgi:[1.12,.77,1.02,1.02,1.08,1,0,[0xd79c51,0xffedd9,0xc5955f]],
+   husky:[1.25,1.22,.96,1.21,1.12,1,0,[0x626d79,0xf2f5f7,0x4c5661]],
+   golden:[1.25,1.15,.94,1.22,1.32,0,1,[0xc9994e,0xe9cd88,0xb78038]],
+   dalmatian:[1.15,1.30,.89,1.26,.90,0,0,[0xf5f3e9,0xffffff,0x26262b]],
+   shepherd:[1.26,1.30,.91,1.38,.98,1,0,[0xb18145,0x594132,0x514132]],
+   poodle:[.92,1.22,1.05,.91,.83,0,2,[0xede0cb,0xfff1df,0xcbb8a0]],
+   samoyed:[1.25,1.13,1.12,1.06,1.34,1,2,[0xf5f5ee,0xffffff,0xd6d8d2]]
+  }[breed]||[1,1,1,1,1,0,0,null];
+  const [length,height,headWidth,snout,earSize,point,coat,breedColors]=spec;
+  pet.scale.setScalar(breed==='shihTzu'?.91:1);
+  dog.scale.set(1,height,length);head.scale.set(headWidth,headWidth,headWidth);muzzle.scale.set(.103,.076,.080*snout);muzzle.position.z=.105+(snout-1)*.035;
+  nose.position.z=.169+(snout-1)*.08;mouth.position.z=.16+(snout-1)*.08;
+  bodyFur.scale.set(.136*(breed==='pug'?1.19:1),.145,.229);
+  ears.forEach(e=>e.scale.setScalar(earSize));flops.forEach(e=>e.visible=!point);points.forEach(e=>e.visible=Boolean(point));
+  fluff.forEach((o,i)=>{o.visible=coat===2||coat===1&&i%2===0;o.scale.setScalar(coat===2?.086:.066)});spots.forEach(o=>o.visible=breed==='dalmatian');
+  tail.scale.setScalar(breed==='pug'?.56:breed==='corgi'?.58:breed==='samoyed'?1.48:1);
+  const colors=breedColors||coats[value.petCoat]||coats.sable;[fur,lightFur,earFur].forEach((m,i)=>m.color.set(colors[i]));
  }
  function update(dt){
   elapsed+=Math.min(.05,Math.max(0,dt));if(joy>=0){joy+=dt;if(joy>2.5)joy=-1}
@@ -255,5 +284,5 @@ export function createVestiWorld(THREE,scene){
   paws.forEach((leg,i)=>leg.rotation.x=.09*happy*Math.sin(elapsed*8+i*Math.PI/2));
   mouth.scale.y=.012+.009*happy;
  }
- return {apply,update,view,objects:{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls,moonLamp,fishTank,auroraTrophy,houseStages,mainTree,newTrees,pondWater,pondExtras,fenceStages,garageStages,petComfort,petLuxury,estate:estate.modules},interact(){if(!pet.visible)return false;if(joy<0)joy=0;return true}};
+ return {apply,update,view,objects:{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls,moonLamp,fishTank,auroraTrophy,houseStages,mainTree,newTrees,pondWater,pondExtras,fenceStages,garageStages,petComfort,petLuxury,dog,flops,points,fluff,spots,estate:estate.modules},interact(){if(!pet.visible)return false;if(joy<0)joy=0;return true}};
 }

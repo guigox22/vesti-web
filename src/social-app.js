@@ -1,17 +1,17 @@
-import {LAND_IDS,LAND_UPGRADES,landLevel,LAND_MAX_LEVEL,landPreviewWorld,estateRoofHeight,houseHeight,nextLandUpgrade,purchaseLandUpgrade,homeWalker,stepHomeWalker,paintHomeMap,canStandHome} from './home-land.js?v=32';
+import {LAND_IDS,LAND_UPGRADES,landLevel,LAND_MAX_LEVEL,greenPlot,fieldPlot,garageStage,garageSize,landPreviewWorld,estateRoofHeight,houseHeight,nextLandUpgrade,purchaseLandUpgrade,homeWalker,stepHomeWalker,paintHomeMap,canStandHome} from './home-land.js?v=33';
 import {PREMIUM_PRODUCTS,hasPremium,restrictPremium,dressPremium,formatBRL,normalizePremiumInventory} from './premium-products.js?v=29';
 import {animatePremium} from './studio-expansion.js?v=29';
 import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=29';
 import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=29';
 import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=29';
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
-import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=32';
+import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=33';
 import {verifiedAppearance} from './look-snapshot.js?v=29';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=32';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=33';
 import {environmentFor,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=32';
-import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=32';
-import {normalizeWorld,PET_COATS} from './world-state.js?v=32';
+import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=33';
+import {normalizeWorld,PET_COATS,PET_BREEDS,hasDog,availableBreeds,selectPetBreed} from './world-state.js?v=33';
 import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,awardMission,buyItem,toggleItem,levelInfo,achievements,SHOP,RARITIES,itemRequirements,canBuyItem,equippedEffect,BOARD_SIZE,CRYSTALS} from './progression.js?v=32';
 import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=32';
 import {connectExploreInput} from './explore-input.js?v=32';
@@ -107,9 +107,10 @@ function renderLandDialog(){
   const def=LAND_UPGRADES[id],current=world.land[id],next=nextLandUpgrade(world,id),card=node('article','land-card');
   const top=node('div','land-card-head');top.append(node('h3','',def.label),node('span','land-level','Nível '+landLevel(current)+' / '+LAND_MAX_LEVEL));card.append(top);
   card.append(node('p','land-current',def.levels[current].name));
+  if(id==='house'&&garageStage(world.land))card.append(node('small','note','Garagem incluída · '+LAND_UPGRADES.garage.levels[garageStage(world.land)].name));
   const rail=node('div','land-rail');for(let n=1;n<def.levels.length;n++){const dot=node('i');dot.dataset.done=String(n<=current);rail.append(dot)}card.append(rail);
   if(next){card.append(node('h4','', 'Nível '+next.level+' · '+next.name),node('p','',next.description));
-   const buy=button((id==='pet'&&current===0?'Adotar':'Evoluir')+' · ◈ '+next.price.toLocaleString('pt-BR'),()=>buyLand(id),'primary');
+   const buy=button((id==='pet'&&current===0?'Construir casinha':'Evoluir')+' · ◈ '+next.price.toLocaleString('pt-BR'),()=>buyLand(id),'primary');
    buy.disabled=landBusy||autosave.status==='error'||!economyReady()||world.progress.coins<next.price;card.append(buy);
    if(world.progress.coins<next.price)card.append(node('small','note','Faltam '+(next.price-world.progress.coins).toLocaleString('pt-BR')+' moedas. Jogue para ganhar mais.'));
   }else card.append(node('small','land-complete','Nível máximo · 100'));
@@ -315,7 +316,7 @@ function setWide(value){wideView=value;syncWide();viewer?.frame?.()}
 $('world-view').onclick=()=>{focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');setWide(!wideView)};
 $('face-focus').onclick=()=>{wideView=false;syncWide();focused=!focused;viewer?.focus(focused);$('face-focus').textContent=focused?'Ver corpo':'Ver rosto';$('face-focus').setAttribute('aria-pressed',String(focused))};
 $('reset-view').onclick=()=>{wideView=false;syncWide();focused=false;$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer?.reset?.()};
-function updateHomeWalkUI(){$('home-walk-door').textContent=world.place==='indoor'?'Sair de casa':'Entrar em casa';$('home-walk-coins').textContent='◈ '+world.progress.coins.toLocaleString('pt-BR');$('pet-open').textContent=world.land.pet?'🐾 Pet':'🐾 Adotar'}
+function updateHomeWalkUI(){$('home-walk-door').textContent=world.place==='indoor'?'Sair de casa':'Entrar em casa';$('home-walk-coins').textContent='◈ '+world.progress.coins.toLocaleString('pt-BR');$('pet-open').textContent=hasDog(world)?'🐾 Pet':'🐾 Espaço pet'}
 function applyWorld(){
  const display=visualWorld();stage.dataset.place=display.place;updateHomeWalkUI();
  $('house-label').textContent=world.place==='indoor'?'Sair de casa':'Entrar em casa';
@@ -583,16 +584,26 @@ async function returnToLogin(signOutCloud=false){
  }catch{toast('Não foi possível sair. Tente novamente.')}finally{leaving=false;if(!sessionLocked)app.inert=false;updateSaveUI()}
 }
 function renderPet(){
- if(!world.land.pet){heading(content,'Adote um pet','Comece sua jornada com um companheiro quando juntar moedas nos minigames.');content.append(button('Adotar cachorro · ◈ '+nextLandUpgrade(world,'pet').price,()=>openLand('pet'),'primary account-button'));return}
- const intro=heading(content,world.petName,'Seu companheiro acompanha você dentro e fora de casa.');
- const field=node('label','field','Nome do pet'),name=node('input');name.type='text';name.maxLength=24;name.value=world.petName;name.autocomplete='off';
- name.onchange=()=>{changeWorld({petName:name.value});name.value=world.petName;intro.querySelector('h3').textContent=world.petName};
- field.append(name);content.append(field);
- const section=node('section','section');section.append(node('h3','','Pelagem'));
- const choices=node('div','option-grid');for(const [id,label] of Object.entries(PET_COATS)){const b=button(label,()=>{changeWorld({petCoat:id});renderPanel(true)},'choice',world.petCoat===id);const swatch=node('span','swatch');swatch.style.backgroundColor={sable:'#bc8758',cream:'#e2c69a',charcoal:'#595d60'}[id];b.prepend(swatch);choices.append(b)}
- section.append(choices);content.append(section);
- const action=button('Fazer carinho',()=>{if(viewer?.interact?.())toast(world.petName+' ficou feliz!')},'primary account-button');action.id='pet-interact';action.disabled=paused||reduced.matches||!viewer?.interact;content.append(action);
- content.append(button('Evoluir pet',()=>openLand('pet'),'account-button'));content.append(node('p','note','O nome e a pelagem ficam salvos com o seu personagem.'));
+ const level=levelInfo(world.progress).level,unlocked=availableBreeds(world),dog=hasDog(world);
+ if(!world.land.pet){
+  heading(content,'Espaço pet','Construa a casinha com moedas Vesti. Seu primeiro cachorro fica disponível no nível 5 do jogador.');
+  content.append(button('Construir casinha · ◈ '+nextLandUpgrade(world,'pet').price,()=>openLand('pet'),'primary account-button'));
+ }else if(!dog){
+  heading(content,'Casinha pronta!','O espaço já está liberado. Chegue ao nível 5 nos minigames para desbloquear o primeiro cachorro.');
+  content.append(node('p','note','Seu nível: '+level+' / 5'),button('Jogar para ganhar XP',()=>navigate('games'),'primary account-button'));
+ }else{
+  const intro=heading(content,world.petName,'Escolha qualquer raça já desbloqueada; a escolha fica salva na sua conta.');
+  const field=node('label','field','Nome do pet'),name=node('input');name.type='text';name.maxLength=24;name.value=world.petName;name.autocomplete='off';
+  name.onchange=()=>{changeWorld({petName:name.value});name.value=world.petName;intro.querySelector('h3').textContent=world.petName};field.append(name);content.append(field);
+  if(world.petBreed==='mixed'){
+   const section=node('section','section');section.append(node('h3','','Pelagem'));
+   const choices=node('div','option-grid');for(const [id,label] of Object.entries(PET_COATS)){const b=button(label,()=>{changeWorld({petCoat:id});renderPanel(true)},'choice',world.petCoat===id);const swatch=node('span','swatch');swatch.style.backgroundColor={sable:'#bc8758',cream:'#e2c69a',charcoal:'#595d60'}[id];b.prepend(swatch);choices.append(b)}section.append(choices);content.append(section);
+  }
+  const action=button('Fazer carinho',()=>{if(viewer?.interact?.())toast(world.petName+' ficou feliz!')},'primary account-button');action.id='pet-interact';action.disabled=paused||reduced.matches||!viewer?.interact;content.append(action);
+ }
+ const section=node('section','section');section.append(node('h3','','Raças · Nível '+level));
+ const options=node('div','option-grid');for(const [id,def] of Object.entries(PET_BREEDS)){const access=unlocked.includes(id),b=button(def.name+(access?'':' · 🔒 Nv. '+def.level),()=>{const next=selectPetBreed(world,id);if(next===world)return;changeWorld({petBreed:next.petBreed});renderPanel(true)},'choice',dog&&world.petBreed===id);b.disabled=!access;options.append(b)}section.append(options);content.append(section);
+ if(world.land.pet)content.append(button('Evoluir espaço pet',()=>openLand('pet'),'account-button'));
 }
 function economyReady(){return entered&&!sessionLocked&&!leaving&&!store.readOnly&&autosave.status!=='blocked'}
 function gameProgress(){return world.progress}
@@ -756,7 +767,7 @@ $('weather').onclick=refreshWeather;
 async function initializeViewer(){
  const canvas=$('viewer');let root=null,renderer,scene,camera,gestures,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace,rewardFX,exploreFX,carryProp,fishingProp;
  try{
-  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=29'),import('./vesti-avatar.js?v=29'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=32'),import('./explore-park.js?v=32'),import('./studio-walk-rig.js?v=22')]);
+  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=29'),import('./vesti-avatar.js?v=29'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=33'),import('./explore-park.js?v=32'),import('./studio-walk-rig.js?v=22')]);
   renderer=new THREE.WebGLRenderer({alpha:false,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
   const el=renderer.domElement;el.tabIndex=0;const homeLabel='Arraste para girar a câmera; pinça ou roda para aproximar. Use setas e teclas + e - quando a câmera estiver em foco.';el.setAttribute('aria-label',homeLabel);canvas.replaceChildren(el);
   // One scene and one perspective camera: all objects occlude and move
@@ -784,7 +795,7 @@ async function initializeViewer(){
     const show=visualWorld(),inside=show.place==='indoor',big=Object.values(show.land).some(n=>n>=4);
     let bounds=inside?{min:{x:-3.8,y:0,z:-3.4},max:{x:3.8,y:3.15,z:2.7}}:big?{min:{x:-11.5,y:0,z:-10.4},max:{x:12,y:Math.max(5.7,houseHeight(show.land.house)),z:8.6}}:{min:{x:-10.8,y:0,z:-9.9},max:{x:10.3,y:3.8,z:5.4}};
     if(previewLand){
-     const id=previewLand.id,n=previewLand.stage,areas={house:[3.25,1.9,-3.65,3.35,2.9,houseHeight(n)],tree:[-4,2,-2.9,2.7,2.7,5.6],pond:[-6.5,.7,-6.5,5.0,3.8,2.4],field:[7.6,1.15,5.15,3.1,3.7,2.85],garage:[7.45,1.25,-.90,2.12,2.2,3.2],pet:[.85,.45,.38,1.15,1.15,1.65]};
+     const id=previewLand.id,n=previewLand.stage,gp=greenPlot(n),fp=fieldPlot(n),withGarage=garageStage(show.land)>0,areas={house:[withGarage?5.0:3.25,2.1,-3.65,withGarage?4.8:3.35,3.4,houseHeight(n)],tree:[gp.x,.6,gp.z,gp.rx+.6,gp.rz+.6,2.5],pond:[-6.5,.7,-6.5,5.0,3.8,2.4],field:[fp.x,.9,fp.z,fp.rx+.8,fp.rz+.8,2.85],pet:[-.4,.50,.9,2.05,1.6,1.65]};
      const [x,y,z,rx,rz,top]=areas[id];target.set(x,Math.min(y,top*.6),z);bounds={min:{x:x-rx,y:0,z:z-rz},max:{x:x+rx,y:top,z:z+rz}};
     }
     baseDistance=frameDistance(bounds,target,homeOrbit,tan*viewFraction,Math.max(.15,viewAspect),.80);

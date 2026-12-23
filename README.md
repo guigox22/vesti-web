@@ -1,4 +1,4 @@
-# Vesti Web — versão 0.30.0
+# Vesti Web — versão 0.31.0
 
 ## Meu terreno: evolução com moedas Vesti
 
@@ -432,3 +432,9 @@ Testes: `npm test`, `python tests/check_vesti.py`; testes SQL PGlite com três i
 - Árvores, lago, campo, garagem e pet têm modelos próprios para cada marco, vegetação, fontes/carpa animadas, iluminação e decoração de alto nível. A garagem continua sem veículos funcionais.
 - As partes de alto nível são geradas sob demanda e detalhes repetidos são agrupados em instâncias para reduzir chamadas de desenho. Colisões e mapa 2D acompanham o terreno.
 - Compras usam somente moedas Vesti e salvam etapa e débito juntos. Não há novas cobranças reais nem mudança de schema.
+
+### 0.31.0 — Propriedade Horizon e raças
+- Casa 50 inclui garagem; 70–100 seguem a arquitetura contemporânea com vidro panorâmico. Garagens antigas compradas são preservadas, sem cobrança duplicada.
+- Espaço pet deve ser construído antes do cachorro; nível do jogador (XP) 5 inicia a coleção; 11 raças desbloqueiam progressivamente e podem ser alternadas gratuitamente. Pets já adquiridos na versão anterior permanecem disponíveis.
+- Áreas verdes e jardim desbloqueiam parcelas para construções futuras; árvores ornamentais anteriores reaproveitadas no cenário.
+- Jet ski decorativo no lago 40. **Ideia futura:** minigame aquático exclusivo para quem desbloqueou o jet ski (não implementado nesta versão).

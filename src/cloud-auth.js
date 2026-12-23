@@ -1,6 +1,6 @@
 // OAuth through Supabase, not an unsigned profile JWT from Google Identity.
 import {cloudConfig} from './cloud-config.js?v=19';
-import {openCloudStore,supabaseGateway,unavailableCloudStore} from './cloud-store.js?v=32';
+import {openCloudStore,supabaseGateway,unavailableCloudStore} from './cloud-store.js?v=33';
 
 export function isCloudConfigured(config=cloudConfig){
  try{
