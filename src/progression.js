@@ -1,17 +1,33 @@
-import {MISSIONS,validMission,validRoundId,missionReward} from './minigames.js?v=25';
+import {MISSIONS,validMission,validRoundId,missionReward} from './minigames.js?v=26';
 // Vesti's first economy prototype: virtual coins only, no real-money purchases.
 // This client-side state is private per account, but is not anti-cheat authority.
 export const BOARD_SIZE=5,MAX_MOVES=18,CRYSTALS=5,XP_PER_LEVEL=100;
+export const RARITIES=Object.freeze({common:'Comum',rare:'Raro',epic:'Épico',legendary:'Lendário',mythic:'Mítico'});
+const item=(value)=>Object.freeze({...value,requirements:Object.freeze((value.requirements||[]).map(Object.freeze))});
 export const SHOP=Object.freeze({
- crystalPlant:Object.freeze({name:'Jardim de cristal',kind:'home',price:45,icon:'✿',description:'Uma planta luminosa para decorar a sala.'}),
- sunsetRug:Object.freeze({name:'Tapete pôr do sol',kind:'home',price:70,icon:'▧',description:'Tons de laranja e dourado para o seu espaço.'}),
- prismPin:Object.freeze({name:'Broche Prisma',kind:'avatar',price:100,icon:'◆',description:'Um cristal lapidado para vestir no personagem.'})
+ crystalPlant:item({rarity:'common',name:'Jardim de cristal',kind:'home',price:45,icon:'✿',description:'Uma planta luminosa para decorar a sala.'}),
+ sunsetRug:item({rarity:'common',slot:'rug',name:'Tapete pôr do sol',kind:'home',price:70,icon:'▧',description:'Tons de laranja e dourado para o seu espaço.'}),
+ prismPin:item({rarity:'common',name:'Broche Prisma',kind:'avatar',price:100,icon:'◆',description:'Um cristal lapidado para vestir no personagem.'}),
+ moonLamp:item({name:'Luminária Lunar',kind:'home',rarity:'common',price:180,icon:'☾',description:'Luz azul suave para o cantinho da sala.'}),
+ neonRug:item({name:'Tapete Nebulosa',kind:'home',rarity:'rare',slot:'rug',price:380,icon:'▧',description:'Tapete violeta com bordas luminosas.',requirements:[{type:'level',min:5}]}),
+ fishTank:item({name:'Aquário Coral',kind:'home',rarity:'rare',price:550,icon:'◈',description:'Aquário decorativo com peixes e corais.',requirements:[{type:'wins',mode:'fishing',min:5}]}),
+ starTrail:item({name:'Rastro Estelar',kind:'avatar',slot:'aura',rarity:'rare',price:650,icon:'✦',description:'Estrelas douradas flutuam ao redor de você.',requirements:[{type:'level',min:8},{type:'wins',mode:'delivery',min:5}]}),
+ moonHalo:item({name:'Halo Lunar',kind:'avatar',slot:'aura',rarity:'rare',price:950,icon:'☾',description:'Anel prateado sobre a cabeça com órbitas azuis.',requirements:[{type:'level',min:12},{type:'wins',mode:'fishing',min:10}]}),
+ auroraTrophy:item({name:'Troféu Aurora',kind:'home',rarity:'epic',price:1250,icon:'♜',description:'Um troféu de cristal para exibir suas vitórias.',requirements:[{type:'wins',mode:'aurora',min:5},{type:'level',min:14}]}),
+ auroraAura:item({name:'Aura Aurora',kind:'avatar',slot:'aura',rarity:'epic',price:2200,icon:'✧',description:'Anéis de energia verde e violeta e partículas cintilantes.',requirements:[{type:'level',min:20},{type:'wins',mode:'aurora',min:8},{type:'wins',mode:'fishing',min:10}]}),
+ solarCrown:item({name:'Coroa Solar',kind:'avatar',slot:'aura',rarity:'legendary',price:4500,icon:'♛',description:'Coroa de energia dourada, halo radiante e fagulhas solares.',requirements:[{type:'level',min:35},{type:'wins',mode:'aurora',min:20},{type:'time',mode:'aurora',max:36000},{type:'wins',mode:'delivery',min:15}]}),
+ cosmicWings:item({name:'Asas Cósmicas',kind:'avatar',slot:'aura',rarity:'mythic',price:9000,icon:'✶',description:'Asas cristalinas violetas, halo estelar e órbitas de luz. A conquista suprema do parque.',requirements:[{type:'level',min:65},{type:'wins',mode:'aurora',min:40},{type:'time',mode:'aurora',max:34500},{type:'wins',mode:'fishing',min:25},{type:'wins',mode:'delivery',min:25}]})
 });
 const limit=(n,max)=>typeof n==='number'&&Number.isSafeInteger(n)?Math.max(0,Math.min(max,n)):0;
 const valid=id=>typeof id==='string'&&Object.hasOwn(SHOP,id);
 export function normalizeProgress(value){
  const owned=Array.isArray(value?.owned)?[...new Set(value.owned.filter(valid))]:[];
- const equipped=Array.isArray(value?.equipped)?[...new Set(value.equipped.filter(id=>owned.includes(id)))]:[];
+ const equipped=[];
+ for(const id of Array.isArray(value?.equipped)?value.equipped:[]){
+  if(!owned.includes(id)||equipped.includes(id))continue;
+  const slot=SHOP[id].slot;if(slot){const i=equipped.findIndex(other=>SHOP[other].slot===slot);if(i>=0)equipped.splice(i,1)}
+  equipped.push(id);
+ }
  const rounds=Array.isArray(value?.recentRounds)?[...new Set(value.recentRounds.filter(id=>typeof id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(id)))].slice(-32):[];
  const missions=Object.fromEntries(Object.keys(MISSIONS).map(mode=>{
   const m=value?.missions?.[mode],def=MISSIONS[mode];
@@ -63,9 +79,23 @@ export function awardMission(value,mission){
   rounds:state.rounds+1,crystals:state.crystals+(mission.mode==='crystals'?count:0),
   missions:{...state.missions,[mission.mode]:record},recentRounds:[...state.recentRounds,mission.id]});
 }
+export function itemRequirements(value,id){
+ const state=normalizeProgress(value);if(!valid(id))return [];
+ return SHOP[id].requirements.map(r=>{
+  const label=r.type==='level'?'Nível '+r.min:r.type==='wins'?r.min+' vitórias · '+MISSIONS[r.mode].title:'Recorde · '+MISSIONS[r.mode].title+' ≤ '+(r.max/1000).toLocaleString('pt-BR')+' s';
+  const current=r.type==='level'?levelInfo(state).level:r.type==='wins'?state.missions[r.mode].wins:state.missions[r.mode].bestTime;
+  const done=r.type==='time'?current>0&&current<=r.max:current>=r.min;
+  const progress=r.type==='time'?(current?((current/1000).toFixed(2).replace('.',',')+' s'):'Sem recorde'):(Math.min(current,r.min)+' / '+r.min);
+  return {label,done,progress};
+ });
+}
+export function canBuyItem(value,id){
+ const s=normalizeProgress(value);return valid(id)&&!s.owned.includes(id)&&s.coins>=SHOP[id].price&&itemRequirements(s,id).every(r=>r.done);
+}
+export function equippedEffect(value){return normalizeProgress(value).equipped.find(id=>SHOP[id].slot==='aura')||null}
 export function buyItem(value,id){
  const state=normalizeProgress(value);
- if(!valid(id)||state.owned.includes(id)||state.coins<SHOP[id].price)return {ok:false,state};
+ if(!canBuyItem(state,id))return {ok:false,state};
  return {ok:true,state:normalizeProgress({...state,coins:state.coins-SHOP[id].price,owned:[...state.owned,id],equipped:[...state.equipped,id]})};
 }
 export function toggleItem(value,id){
@@ -79,5 +109,10 @@ export const achievements=value=>{
  {title:'Explorador do parque',done:s.missions.crystals.wins>=1,description:'Complete a caça em 3D ou no mapa'},
  {title:'Corredor Vesti',done:s.missions.circuit.wins>=1,description:'Complete o circuito de portais'},
  {title:'Mãos verdes',done:s.missions.garden.wins>=1,description:'Faça todos os canteiros florescerem'},
- {title:'Mestre dos jogos',done:Object.values(s.missions).every(m=>m.wins>=3),description:'Vença três vezes em cada novo minigame'}];
+ {title:'Mestre dos jogos',done:['crystals','circuit','garden'].every(m=>s.missions[m].wins>=3),description:'Vença três vezes nos três primeiros minigames'},
+ {title:'Pescador experiente',done:s.missions.fishing.wins>=10,description:'Conclua 10 pescarias'},
+ {title:'Entrega expressa',done:s.missions.delivery.wins>=15,description:'Conclua 15 rodadas de entregas'},
+ {title:'Campeão Aurora',done:s.missions.aurora.wins>=20,description:'Complete o desafio avançado 20 vezes'},
+ {title:'Lenda do Vesti',done:s.owned.includes('solarCrown'),description:'Conquiste a Coroa Solar'},
+ {title:'Mítico',done:s.owned.includes('cosmicWings'),description:'Conquiste as Asas Cósmicas'}];
 };

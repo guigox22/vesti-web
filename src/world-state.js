@@ -1,4 +1,4 @@
-import {normalizeProgress} from './progression.js?v=25';
+import {normalizeProgress} from './progression.js?v=26';
 // A small, private, account-scoped world. Defaults keep old accounts compatible.
 export const PET_COATS=Object.freeze({sable:'Caramelo',cream:'Creme',charcoal:'Cinza'});
 export function normalizeWorld(value){

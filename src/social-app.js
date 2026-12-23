@@ -2,19 +2,20 @@ import {studioCatalog,toggleAccessory,hideHairFor} from './studio-catalog.js?v=1
 import {defaultCustomization,sanitizeCustomization} from './avatar-config.js?v=16';
 import {studioOptions,sanitizeStudio,studioSkinColors} from './studio-config.js?v=15';
 import {faceSliderGroups,eyeColors,sanitizeFace} from './face-customization.js?v=15';
-import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=25';
+import {openVestiStore,withAvatarSettings,withCompleteLook,withoutLook} from './storage.js?v=26';
 import {verifiedAppearance} from './look-snapshot.js?v=16';
-import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=25';
+import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=26';
 import {environmentFor,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
-import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=25';
-import {normalizeWorld,PET_COATS} from './world-state.js?v=25';
-import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,awardMission,buyItem,toggleItem,levelInfo,achievements,SHOP,BOARD_SIZE,CRYSTALS} from './progression.js?v=25';
+import {STUDIO_MODELS,neutralBody,loadAvatarWorkspace,serializeAvatarWorkspace,hasSavedStudio,hasLocalStudio,importLocalStudio,createAvatarAutosave} from './avatar-account.js?v=26';
+import {normalizeWorld,PET_COATS} from './world-state.js?v=26';
+import {createRound,moveRound,directionTarget,adjacent,roundReward,awardRound,awardMission,buyItem,toggleItem,levelInfo,achievements,SHOP,RARITIES,itemRequirements,canBuyItem,equippedEffect,BOARD_SIZE,CRYSTALS} from './progression.js?v=26';
 import {newWalker,stepWalker,walkAngles} from './explore-motion.js?v=23';
 import {connectExploreInput} from './explore-input.js?v=23';
-import {paintExploreMap} from './explore-park.js?v=25';
-import {MISSIONS,createMission,stepMission,missionReward,nearestTarget,targetRadius,timeLabel} from './minigames.js?v=25';
-import {paintMissionRadar} from './mission-scene.js?v=25';
+import {paintExploreMap} from './explore-park.js?v=26';
+import {MISSIONS,createMission,stepMission,missionReward,nearestTarget,targetRadius,timeLabel,actionMode,fishingTiming} from './minigames.js?v=26';
+import {paintMissionRadar} from './mission-scene.js?v=26';
+import {createAvatarRewards,createCarryProp,createFishingProp} from './avatar-rewards.js?v=26';
 import {createSceneWeather,cabinRainFloor} from './scene-weather.js?v=24';
 import {newOrbit,rotateOrbit,zoomOrbit,orbitPosition,frameDistance,cameraRelative,connectOrbitGestures,sceneViewport} from './orbit-camera.js?v=24';
 import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=18';
@@ -26,7 +27,7 @@ let entered=false,googleProfile=null,googleLoad=null;
 const guestChoice=()=>{try{return sessionStorage.getItem(GUEST_SESSION_KEY)==='yes'}catch{return false}};
 function rememberGuest(value){try{if(value)sessionStorage.setItem(GUEST_SESSION_KEY,'yes');else sessionStorage.removeItem(GUEST_SESSION_KEY)}catch{}}
 let {preset,customizations,bodyByPreset,world}=loadAvatarWorkspace(store.state);
-let round=null,gameTab='play',mission=null,missionPaused=false,watering=0,radarElapsed=0,missionSettlement=null;
+let round=null,gameTab='play',shopFilter='all',previewReward=null,mission=null,missionPaused=false,watering=0,radarElapsed=0,missionSettlement=null;
 const defaultExploreOrbit=()=>newOrbit({pitch:.53});
 let exploreOrbit=defaultExploreOrbit(),wideView=false;
 let walker=newWalker(),exploreReturn='home',exploreMode='map',mapFrame=0,mapLast=0;
@@ -70,14 +71,25 @@ function updateMissionHUD(force=false,dt=0){
  text('mission-time',def.seconds===null?'Sem limite':timeLabel(def.seconds-mission.elapsed));
  $('mission-time').classList.toggle('urgent',def.seconds!==null&&def.seconds-mission.elapsed<12);
  if($('mission-progress').max!==def.goal)$('mission-progress').max=def.goal;if($('mission-progress').value!==mission.count)$('mission-progress').value=mission.count;
- text('mission-instruction',missionPaused?'Jogo pausado. Retome quando quiser.':def.instruction);
+ const timing=fishingTiming(mission);
+ const actionHint=mission.mode==='delivery'?(mission.carrying?'Leve a encomenda ao destino e toque em Entregar.':'Aproxime-se da caixa e toque em Recolher.'):mission.mode==='fishing'?(timing?(timing.ready?'AGORA! Toque em Recolher.':'Aguarde a zona verde e toque em Recolher.'):'Vá até um ponto da margem e toque em Lançar.'):def.instruction;
+ text('mission-instruction',missionPaused?'Jogo pausado. Retome quando quiser.':actionHint);
+ const fishHUD=$('fish-timing');fishHUD.hidden=mission.mode!=='fishing';
+ if(mission.mode==='fishing'){
+  const progress=timing?.percent||0;
+  $('fish-marker').style.left=progress+'%';fishHUD.classList.toggle('ready',Boolean(timing?.ready));fishHUD.querySelector('.fish-track').setAttribute('aria-valuenow',String(Math.round(progress)));
+  text('fish-feedback',timing?(timing.ready?'Recolha agora!':'Aguarde a zona verde'):mission.feedback||'Lance a linha para iniciar.');
+ }
  text('mission-near',mission.finished?'':near?(near.distance<=targetRadius(mission.mode)?'Objetivo ao alcance!':'Próximo objetivo · '+Math.ceil(near.distance)+' m'):'');
  text('mission-pause',missionPaused?'▶ Retomar':'Ⅱ Pausar');$('mission-pause').setAttribute('aria-pressed',String(missionPaused));
- const action=$('mission-action');action.hidden=mission.mode!=='garden';action.disabled=missionPaused||mission.finished||watering>0||!economyReady()||!near||near.distance>targetRadius(mission.mode);
+ const action=$('mission-action');action.hidden=!actionMode(mission.mode);
+ text('mission-action',mission.mode==='garden'?'Regar':mission.mode==='fishing'?(timing?'Recolher':'Lançar linha'):mission.carrying?'Entregar':'Recolher caixa');
+ action.classList.toggle('fish-ready',Boolean(timing?.ready));
+ action.disabled=missionPaused||mission.finished||watering>0||!economyReady()||!near||near.distance>targetRadius(mission.mode);
  radarElapsed+=dt;if(force||radarElapsed>=.10){paintMissionRadar($('mission-radar'),mission,walker,exploreOrbit.yaw);radarElapsed=0}
 }
 function showMission(){
- const hud=$('mission-hud');hud.hidden=!mission;$('mission-finish').hidden=true;$('mission-action').hidden=mission?.mode!=='garden';
+ const hud=$('mission-hud');hud.hidden=!mission;$('mission-finish').hidden=true;$('mission-action').hidden=!actionMode(mission?.mode);$('fish-timing').hidden=mission?.mode!=='fishing';
  $('explore-title').textContent=mission?MISSIONS[mission.mode].title:'Parque Vesti';
  $('explore-reset').textContent=mission?'↻ Recomeçar':'↻ Reiniciar';
  $('explore-reset').title=mission?'Recomeçar sem recompensa pela partida atual':'Retorna ao ponto inicial';
@@ -99,18 +111,18 @@ function finishMission(){
  const reward=missionReward(mission),def=MISSIONS[mission.mode],canSave=missionSettlement.accepted;
  $('mission-result-icon').textContent=mission.success?'✦':'◇';
  $('mission-result-title').textContent=mission.success?'Missão concluída!':'Tempo esgotado';
- $('mission-result-detail').textContent=mission.count+' de '+def.goal+' '+def.unit+(def.seconds===null?'':' · '+timeLabel(mission.elapsed));
+ $('mission-result-detail').textContent=mission.count+' de '+def.goal+' '+def.unit+(def.seconds===null?'':' · '+(mission.elapsed.toFixed(2).replace('.',',')+' s'));
  $('mission-result-reward').textContent=canSave?'+'+reward.coins+' moedas · +'+reward.xp+' XP':'Recompensa indisponível';
  $('mission-finish').hidden=false;updateSaveUI();
  if(!canSave)$('mission-result-save').textContent='Não foi possível registrar o resultado nesta sessão.';
  $('mission-again').disabled=!economyReady();$('mission-result-title').focus({preventScroll:true});
 }
 function performMissionAction(){
- if(!mission||mission.mode!=='garden'||missionPaused||mission.finished||watering>0||!economyReady())return;
- const next=stepMission(mission,walker,0,{interact:true});if(next.count===mission.count)return;
- const p=nearestTarget(mission,walker)?.target;
+ if(!mission||!actionMode(mission.mode)||missionPaused||mission.finished||watering>0||!economyReady())return;
+ const next=stepMission(mission,walker,0,{interact:true});if(next===mission)return;
+ const p=mission.mode==='fishing'?{x:-5.9,z:-5.8}:nearestTarget(mission,walker)?.target;
  if(p)walker={...walker,yaw:Math.atan2(p.x-walker.x,p.z-walker.z),moving:false,blend:0};
- mission=next;watering=.85;settleMission();exploreControls.clear();updateMissionHUD(true);
+ const completed=next.count>mission.count;mission=next;watering=completed?(mission.mode==='garden'?.85:.35):0;settleMission();exploreControls.clear();updateMissionHUD(true);
 }
 function advanceExplorer(dt,activeDelta=dt){
  if(mission){
@@ -129,7 +141,7 @@ function advanceExplorer(dt,activeDelta=dt){
   updateMissionHUD(false,dt);
   if(mission.finished&&watering===0)finishMission();
  }
- const status=watering>0?'Regando':missionPaused?'Pausado':walker.moving?'Caminhando':'Parado';
+ const status=watering>0?(mission?.mode==='garden'?'Regando':mission?.mode==='fishing'?'Pescando':'Entrega realizada'):missionPaused?'Pausado':mission?.carrying?'Transportando':fishingTiming(mission)?'Pescando':walker.moving?'Caminhando':'Parado';
  if($('explore-status').textContent!==status)$('explore-status').textContent=status;
  return walker
 }
@@ -147,6 +159,7 @@ function resetExplorer(){
 }
 function navigate(next){
  if(!entered)return;
+ if(previewReward&&next!=='home'){previewReward=null;$('reward-preview').hidden=true;viewer?.preview?.(null)}
  if(!['home','studio','styles','friends','account','pet','games','explore'].includes(next))next='home';
  if(next==='explore'&&page==='explore')return;
  if(page==='explore'){mapGestures.clear();exploreControls.clear();cancelAnimationFrame(mapFrame);viewer?.stopExplore?.();$('explore-overlay').hidden=true;delete app.dataset.exploreMode;mission=null;missionPaused=false;watering=0;missionSettlement=null;$('mission-finish').hidden=true}
@@ -171,6 +184,12 @@ const mapGestures=connectOrbitGestures($('explore-map'),{active:()=>page==='expl
 $('explore-camera-reset').onclick=()=>{exploreOrbit=defaultExploreOrbit()};
 const exploreControls=connectExploreInput($('explore-overlay'),{active:()=>page==='explore',onExit:()=>navigate(exploreReturn),onReset:resetExplorer});
 $('explore-open').onclick=()=>navigate('explore');
+$('reward-preview-close').onclick=()=>{gameTab='shop';navigate('games')};
+function showRewardPreview(id){
+ if(!viewer?.preview){toast('A prévia requer o modo 3D.');return}
+ previewReward=id;viewer.preview(id);focused=false;wideView=false;syncWide();$('face-focus').textContent='Ver rosto';$('face-focus').setAttribute('aria-pressed','false');viewer.reset?.();
+ $('reward-preview-label').textContent='Experimentando · '+SHOP[id].name+' (não adquirido)';$('reward-preview').hidden=false;navigate('home')
+}
 $('mission-action').onclick=performMissionAction;
 $('mission-pause').onclick=()=>{if(!mission||mission.finished)return;if(!economyReady()){toast('Sincronize o progresso antes de continuar.');return}missionPaused=!missionPaused;exploreControls.clear();updateMissionHUD(true)};
 $('mission-again').onclick=resetExplorer;
@@ -439,8 +458,8 @@ function renderArcade(parent){
   const art=node('div','mission-art',def.icon);art.setAttribute('aria-hidden','true');
   const details=node('div','mission-card-info');
   details.append(node('h3','',def.title),node('p','',def.description));
-  const meta=node('div','mission-meta');meta.append(node('span','',def.seconds?timeLabel(def.seconds):'Sem limite'),node('span','', 'Até '+def.maxCoins+' moedas'));details.append(meta);
-  const record=progress.missions[mode];if(record.plays){const info=record.bestTime?'Recorde: '+timeLabel(record.bestTime/1000):'Melhor: '+record.best+'/'+def.goal;details.append(node('p','mission-record',info+' · '+record.wins+' vitórias'))}
+  const meta=node('div','mission-meta');meta.append(node('span','',def.seconds?timeLabel(def.seconds):'Sem limite'),node('span','', 'Até '+def.maxCoins+' moedas'));if(def.expert)meta.append(node('span','expert-label','AVANÇADO'));details.append(meta);
+  const record=progress.missions[mode];if(record.plays){const info=record.bestTime?'Recorde: '+(record.bestTime/1000).toFixed(2).replace('.',',')+' s':'Melhor: '+record.best+'/'+def.goal;details.append(node('p','mission-record',info+' · '+record.wins+' vitórias'))}
   const play=button('Jogar',()=>launchMission(mode),'primary game-primary');play.disabled=!economyReady();
   card.append(art,details,play);list.append(card);
  }
@@ -449,22 +468,35 @@ function renderArcade(parent){
 }
 function renderGameShop(parent){
  const progress=gameProgress();
- parent.append(node('p','game-intro','Use as moedas que ganhou nas trilhas. Os itens adquiridos ficam na sua conta e podem ser usados ou retirados quando quiser.'));
- for(const [id,item] of Object.entries(SHOP)){
-  const owned=progress.owned.includes(id),equipped=progress.equipped.includes(id),card=node('article','shop-item');
+ parent.append(node('p','game-intro','Use suas moedas e conquistas para liberar itens exclusivos. Os efeitos acompanham o personagem, inclusive nos jogos.'));
+ const filters=node('div','shop-filters');
+ for(const [id,label] of [['all','Todos'],['home','Casa'],['avatar','Personagem'],['owned','Coleção']])filters.append(button(label,()=>{shopFilter=id;renderPanel()},'',shopFilter===id));
+ parent.append(filters);
+ const items=Object.entries(SHOP).filter(([id,item])=>shopFilter==='all'||shopFilter==='owned'&&progress.owned.includes(id)||item.kind===shopFilter);
+ if(!items.length)parent.append(node('p','note','Sua coleção ainda está vazia. Jogue para ganhar moedas e adquirir itens.'));
+ for(const [id,item] of items){
+  const owned=progress.owned.includes(id),equipped=progress.equipped.includes(id),card=node('article','shop-item loot-card');card.dataset.rarity=item.rarity;
   const preview=node('div','shop-preview',item.icon);preview.dataset.item=id;preview.setAttribute('aria-hidden','true');
-  const detail=node('div','shop-detail');detail.append(node('small','game-label',item.kind==='home'?'CASA':'PERSONAGEM'),node('h3','',item.name),node('p','',item.description));
-  const action=button(owned?(equipped?'Retirar':'Usar'):'◈ '+item.price,()=>{
+  const detail=node('div','shop-detail');const rarity=node('span','loot-rarity',RARITIES[item.rarity]);detail.append(rarity,node('small','game-label',item.kind==='home'?'CASA':'PERSONAGEM'),node('h3','',item.name),node('p','',item.description));
+  if(item.requirements.length&&!owned){
+   const requirements=node('ul','loot-conditions');
+   for(const r of itemRequirements(progress,id)){const li=node('li','', (r.done?'✓ ':'○ ')+r.label+' · '+r.progress);li.dataset.done=String(r.done);requirements.append(li)}
+   detail.append(requirements)
+  }
+  if(owned)detail.append(node('span','shop-owned',equipped?'Equipado':'Na sua coleção'));
+  const actions=node('div','loot-actions');
+  if(item.slot==='aura'){const trial=button('Experimentar',()=>showRewardPreview(id),'loot-preview-button');trial.disabled=!viewer?.preview;trial.title=viewer?.preview?'Veja o efeito temporariamente no personagem':'A prévia requer WebGL (3D)';actions.append(trial)}
+  const allowed=canBuyItem(progress,id);
+  const action=button(owned?(equipped?'Retirar':'Equipar'):'◈ '+item.price.toLocaleString('pt-BR'),()=>{
    if(!economyReady())return;
    if(owned){saveGameProgress(toggleItem(gameProgress(),id));renderPanel(true);return}
-   const purchase=buyItem(gameProgress(),id);if(!purchase.ok){toast('Você ainda não tem moedas suficientes.');return}
-   saveGameProgress(purchase.state);renderPanel(true);toast(item.name+' adquirido! '+(item.kind==='home'?'Entre em casa para conferir.':'O broche está equipado no personagem.'))
+   const purchase=buyItem(gameProgress(),id);if(!purchase.ok){toast('Complete os requisitos e junte moedas para liberar o item.');return}
+   saveGameProgress(purchase.state);renderPanel(true);toast(item.name+' adquirido! '+(item.kind==='home'?'Entre em casa para conferir.':'O item está equipado no personagem.'))
   },owned?'':'primary');
-  action.disabled=!economyReady()||(!owned&&progress.coins<item.price);
-  if(owned)detail.append(node('span','shop-owned',equipped?'Equipado':'Na sua coleção'));
-  card.append(preview,detail,action);parent.append(card)
+  action.disabled=!economyReady()||(!owned&&!allowed);actions.append(action);
+  card.append(preview,detail,actions);parent.append(card)
  }
- parent.append(node('p','note','Moedas virtuais de teste, sem valor monetário. Não há pagamentos ou trocas entre contas.'));
+ parent.append(node('p','note','Moedas virtuais de teste, sem valor monetário. Apenas um efeito especial pode ser equipado por vez.'));
 }
 function renderGameAchievements(parent){
  for(const item of achievements(gameProgress())){
@@ -489,9 +521,9 @@ async function refreshWeather(){try{const resp=await fetch(forecastURL(-23.55,-4
 $('weather').onclick=refreshWeather;
 
 async function initializeViewer(){
- const canvas=$('viewer');let root=null,renderer,scene,camera,gestures,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace;
+ const canvas=$('viewer');let root=null,renderer,scene,camera,gestures,lighting,rootPreset,idle,face,worldScene,prismPin,park,exploreRoot,exploreRig,exploreFace,rewardFX,exploreFX,carryProp,fishingProp;
  try{
-  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=22'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=23'),import('./explore-park.js?v=25'),import('./studio-walk-rig.js?v=22')]);
+  const [THREE,model,variant,{createIdleMotion},{createVestiWorld},{createExplorePark},{createStudioWalkRig}]=await Promise.all([import('three'),import('./stylized-avatar.js?v=22'),import('./vesti-avatar.js?v=16'),import('./idle-motion.js?v=20'),import('./vesti-world.js?v=26'),import('./explore-park.js?v=26'),import('./studio-walk-rig.js?v=22')]);
   renderer=new THREE.WebGLRenderer({alpha:false,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.autoClear=false;
   const el=renderer.domElement;el.tabIndex=0;const homeLabel='Arraste para girar a câmera; pinça ou roda para aproximar. Use setas e teclas + e - quando a câmera estiver em foco.';el.setAttribute('aria-label',homeLabel);canvas.replaceChildren(el);
   // One scene and one perspective camera: all objects occlude and move
@@ -544,12 +576,12 @@ async function initializeViewer(){
    const stone=new THREE.Mesh(new THREE.OctahedronGeometry(.047),new THREE.MeshStandardMaterial({color:0x7cf4da,emissive:0x155a4e,roughness:.22}));stone.position.z=.018;stone.scale.z=.50;pin.add(stone);
    chest?.add(pin);pin.visible=(world.progress?.equipped||[]).includes('prismPin');return pin
   }
-  function select(id){if(rootPreset===id&&root)return;if(root){scene.remove(root);variant.releaseVesti(root);model.releaseStylizedAvatar(root)}root=model.createStylizedAvatar(id);variant.prepareVesti(root);rootPreset=id;scene.add(root);prismPin=makePrismPin();idle=createIdleMotion(root,{greetings:true});face=model.createStylizedFaceMotion(root);resetHome()}
+  function select(id){if(rootPreset===id&&root)return;if(root){rewardFX?.dispose();scene.remove(root);variant.releaseVesti(root);model.releaseStylizedAvatar(root)}root=model.createStylizedAvatar(id);variant.prepareVesti(root);rootPreset=id;scene.add(root);prismPin=makePrismPin();rewardFX=createAvatarRewards(THREE,root);rewardFX.set(previewReward||equippedEffect(world.progress));idle=createIdleMotion(root,{greetings:true});face=model.createStylizedFaceMotion(root);resetHome()}
   let lastPose;
   function doApply(c,b){if(!root)return;variant.setVestiVariants(root,c);variant.setVestiColors(root,c.colors);model.applyStylizedAppearance(root,c);root.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);if(lastPose!==b.animation){lastPose=b.animation;idle?.reset();variant.setVestiPose(root,b.animation==='vesti_pose')}if(prismPin){prismPin.position.z=['puffer','coat','parka','hoodie'].includes(c.top)?.205:.164;prismPin.visible=world.progress.equipped.includes('prismPin')}fit()}
   function stopExplore(){
    park?.missions.reset();
-   if(exploreRoot){park?.scene.remove(exploreRoot);exploreRig?.dispose();model.releaseStylizedAvatar(exploreRoot);exploreRoot=null;exploreRig=null;exploreFace=null}
+   if(exploreRoot){exploreFX?.dispose();carryProp?.dispose();fishingProp?.dispose();exploreFX=null;carryProp=null;fishingProp=null;park?.scene.remove(exploreRoot);exploreRig?.dispose();model.releaseStylizedAvatar(exploreRoot);exploreRoot=null;exploreRig=null;exploreFace=null}
    gestures.clear();el.setAttribute('aria-label',homeLabel);
   }
   function startExplore(){
@@ -561,7 +593,7 @@ async function initializeViewer(){
    const c=config(),b=body();
    variant.setVestiVariants(exploreRoot,c);variant.setVestiColors(exploreRoot,c.colors);model.applyStylizedAppearance(exploreRoot,c);
    const pin=makePrismPin(exploreRoot);pin.position.z=['puffer','coat','parka','hoodie'].includes(c.top)?.205:.164;
-   exploreRig=createStudioWalkRig(THREE,exploreRoot);exploreFace=model.createStylizedFaceMotion(exploreRoot);
+   exploreRig=createStudioWalkRig(THREE,exploreRoot);exploreFX=createAvatarRewards(THREE,exploreRoot);exploreFX.set(equippedEffect(world.progress));carryProp=createCarryProp(THREE,exploreRoot);fishingProp=createFishingProp(THREE,exploreRoot);exploreFace=model.createStylizedFaceMotion(exploreRoot);
    if(!exploreRig.count)throw Error('A roupa não possui malhas de caminhada.');
    exploreRoot.scale.set(1+Number(b.shape)/100,Number(b.height)/100,1+Number(b.shape)/100);park.scene.add(exploreRoot);
    el.setAttribute('aria-label','Parque Vesti 3D. Use o joystick ou WASD para caminhar e arraste a tela para girar a câmera.');
@@ -572,7 +604,7 @@ async function initializeViewer(){
    exploreRig.apply(walkAngles(0,0));park.missions.update(mission,0,reduced.matches);park.follow(walker,camera.aspect,0,true,reduced.matches,exploreOrbit)
   }
   lighting=env=>{atmosphere.set(env,world.place==='indoor');park?.atmosphere.set(env)};
-  viewer={startExplore,stopExplore,resetExplore,select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:()=>{homeOrbit=newOrbit({pitch:focused?0:.13});fit()},reset:resetHome,frame:resetHome,lighting,world:value=>{worldScene.apply(value);shadow.position.y=.026;worldScene.view(camera);if(prismPin)prismPin.visible=value.progress.equipped.includes('prismPin')},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
+  viewer={startExplore,stopExplore,resetExplore,preview:id=>{rewardFX?.set(id||equippedEffect(world.progress));fit()},select:id=>{lastPose=null;select(id)},apply:doApply,resize,focus:()=>{homeOrbit=newOrbit({pitch:focused?0:.13});fit()},reset:resetHome,frame:resetHome,lighting,world:value=>{worldScene.apply(value);shadow.position.y=.026;worldScene.view(camera);if(prismPin)prismPin.visible=value.progress.equipped.includes('prismPin');rewardFX?.set(previewReward||equippedEffect(value.progress));exploreFX?.set(equippedEffect(value.progress))},wave:()=>!paused&&!reduced.matches&&idle?.greet(),interact:()=>!paused&&!reduced.matches&&worldScene.interact(),pose:a=>{lastPose=null;doApply(config(),{...body(),animation:a})}};
   stage.dataset.render='3d';wideView=world.place==='indoor';syncWide();
   select(preset);apply();applyWorld();motionState();resize();new ResizeObserver(resize).observe(canvas);
   let last=performance.now();renderer.setAnimationLoop(time=>{
@@ -582,6 +614,9 @@ async function initializeViewer(){
     if(exploreMode!=='3d'||!exploreRoot)return;
     const state=advanceExplorer(dt,elapsed),p=walkAngles(state.phase,state.blend,reduced.matches,['skirt','midiskirt'].includes(config().bottom));
     if(watering>0&&!reduced.matches){const bend=Math.sin(Math.PI*Math.min(1,watering/.85));p.armR=-.8*bend;p.lean=.15*bend}
+    carryProp?.set(mission?.carrying);if(mission?.carrying){p.armL=-.75;p.armR=-.75}
+    fishingProp?.set(fishingTiming(mission));if(fishingTiming(mission)&&!reduced.matches){p.armR=-.58;p.lean=.06}
+    exploreFX?.update(dt,reduced.matches);
     exploreRoot.position.set(state.x,p.bob,state.z);exploreRoot.rotation.y=state.yaw;exploreRig.apply(p);
     park.missions.update(mission,missionPaused?0:dt,reduced.matches);
     if(!reduced.matches)exploreFace?.update(dt);
@@ -589,6 +624,7 @@ async function initializeViewer(){
     park.atmosphere.update(reduced.matches||paused?0:dt,park.camera);renderer.setClearColor(park.scene.background,1);renderer.clear();renderer.render(park.scene,park.camera);return
    }
    if(!paused&&!reduced.matches){const natural=body().animation==='idle',greeting=idle?.greeting;if(natural||greeting){idle?.update(dt,{automatic:natural});if(!natural&&greeting&&!idle.greeting){idle.reset();variant.setVestiPose(root,true)}}face?.update(dt);worldScene.update(dt)}
+   rewardFX?.update(dt,paused||reduced.matches);
    atmosphere.update(paused||reduced.matches?0:dt,camera);renderer.setClearColor(scene.background,1);renderer.clear();renderer.render(scene,camera)
   });
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer.setAnimationLoop(null);delete stage.dataset.render;if(page==='explore'){exploreMode='map';app.dataset.exploreMode='map';$('explore-mode-label').textContent='MAPA 2D · 3D INDISPONÍVEL';mapLast=performance.now();mapFrame=requestAnimationFrame(drawMapFrame)}toast('O 3D foi interrompido. Recarregue o Vesti para recuperar a prévia.')});

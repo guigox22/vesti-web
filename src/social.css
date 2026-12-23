@@ -237,3 +237,39 @@
 }
 @media(max-width:370px){.mission-hud{gap:6px;padding:0 8px}.mission-info{width:calc(100% - 80px)}#mission-radar{width:74px;height:74px}.explore-title h2{font-size:14px}.mission-finish-card h2{font-size:22px}}
 @media(max-height:500px) and (orientation:landscape){.mission-hud{position:absolute;top:68px;left:0;right:0}.mission-info{max-width:235px;padding:8px}.mission-info p{font-size:10px}#mission-radar{width:86px;height:86px}.explore-joystick{width:100px;height:100px}.joystick-knob{width:39px;height:39px}.mission-finish-card{gap:7px;padding:12px}.mission-result-mark{font-size:26px}.mission-finish-card h2{font-size:20px}}
+
+/* Collectible shop: rarity is always conveyed by text as well as color. */
+.shop-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}
+.shop-filters button{padding:9px 3px;font-size:11px}
+.loot-card{--loot:#b7ccc4;--loot-glow:#a5e6cb23;grid-template-columns:65px minmax(0,1fr);align-items:start;gap:10px;padding:12px;border-color:var(--loot-glow);background:linear-gradient(120deg,var(--loot-glow),#ffffff04 70%)}
+.loot-card[data-rarity=rare]{--loot:#88d0ff;--loot-glow:#348ccd3b}
+.loot-card[data-rarity=epic]{--loot:#d5adff;--loot-glow:#9865e748}
+.loot-card[data-rarity=legendary]{--loot:#ffde8d;--loot-glow:#e9a94853}
+.loot-card[data-rarity=mythic]{--loot:#ffc5ff;--loot-glow:#c966e957;background:linear-gradient(125deg,#462e5b55,#22616a20 60%,#63387235)}
+.loot-card .shop-preview{height:65px;background:radial-gradient(ellipse at 50% 76%,var(--loot-glow),#1a2930 80%);border:1px solid var(--loot-glow);color:var(--loot);text-shadow:0 0 15px var(--loot);font-size:31px;position:relative;overflow:hidden}
+.loot-card[data-rarity=legendary] .shop-preview,.loot-card[data-rarity=mythic] .shop-preview{box-shadow:inset 0 0 12px var(--loot-glow),0 0 12px var(--loot-glow)}
+.loot-card:is([data-rarity=epic],[data-rarity=legendary],[data-rarity=mythic]) .shop-preview:after{content:'';position:absolute;inset:-50%;background:linear-gradient(115deg,transparent 40%,#ffffff4d 49%,transparent 57%);transform:translateX(-75%);animation:loot-shimmer 5s ease-in-out infinite}
+@keyframes loot-shimmer{0%,44%{transform:translateX(-75%)}75%,100%{transform:translateX(75%)}}
+.loot-card .shop-detail{min-width:0}.loot-card .shop-detail h3{color:#f4f5f4;font-size:15px}
+.loot-rarity{color:var(--loot);font-size:10px;text-transform:uppercase;letter-spacing:.65px;font-weight:800;display:inline-block;margin-right:6px}
+.loot-card small.game-label{display:inline-block;font-size:9px;color:#aebfba}
+.loot-conditions{padding:0;list-style:none;margin:9px 0 0;display:grid;gap:4px}
+.loot-conditions li{font-size:10px;line-height:1.35;color:#c1c7d0}
+.loot-conditions li[data-done=true]{color:#a5e6cb}
+.loot-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:7px}
+.loot-actions button{min-height:39px;flex:1}
+.loot-actions .loot-preview-button{background:#ffffff09;border-color:var(--loot-glow);color:var(--loot)}
+.loot-actions button:disabled{opacity:.62}
+.reward-preview{position:absolute;top:150px;left:50%;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:8px;max-width:calc(100% - 20px);width:max-content;padding:8px 10px;border:1px solid #d5adff65;background:#26213bdd;color:#f6e4ff;border-radius:12px;font-size:11px}
+.reward-preview button{padding:7px 8px;white-space:nowrap;font-size:10px}
+.mission-card[data-mode=fishing] .mission-art{color:#b6e5ff;background:radial-gradient(ellipse at 50% 75%,#357b99,#213d4b 72%)}
+.mission-card[data-mode=delivery] .mission-art{color:#ffe2a5;background:radial-gradient(ellipse at 50% 75%,#94754a,#3d4c42 72%)}
+.mission-card[data-mode=aurora]{border-color:#b79aff64;background:linear-gradient(135deg,#6952a82b,#22585820)}
+.mission-card[data-mode=aurora] .mission-art{color:#d6b5ff;text-shadow:0 0 22px #a77df8;background:radial-gradient(ellipse at 50% 75%,#7a4eae,#283a51 72%)}
+.mission-meta .expert-label{color:#e5c8ff;background:#b991f229}
+.fish-timing{padding-top:7px}.fish-track{height:13px;position:relative;background:#14252c;border-radius:8px;border:1px solid #ffffff35;overflow:hidden;margin:0 0 4px}
+.fish-window{position:absolute;left:51.923%;width:26.923%;top:0;bottom:0;background:#56ca94}
+#fish-marker{position:absolute;top:0;bottom:0;width:3px;background:#fff8d8;box-shadow:0 0 6px #fff;left:0;transform:translateX(-50%)}
+#fish-feedback{font-size:11px;color:#cce2dc;font-weight:650}.fish-timing.ready #fish-feedback{color:#a5ffba}
+#mission-action.fish-ready{background:#c4ffd8;box-shadow:0 0 12px #9fffb88a}
+@media(max-width:760px){.loot-card{grid-template-columns:58px minmax(0,1fr)}.loot-card .shop-preview{height:58px}.reward-preview{top:107px}.fish-timing{padding-top:5px}.fish-track{height:11px}}

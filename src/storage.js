@@ -1,4 +1,4 @@
-import {normalizeWorld} from './world-state.js?v=25';
+import {normalizeWorld} from './world-state.js?v=26';
 import {slotsForPreset,colorKeysForPreset} from './avatar-config.js?v=16';
 import {isStudioPreset,compactStudio} from './studio-config.js?v=15';
 import {compactFace} from './face-customization.js?v=15';

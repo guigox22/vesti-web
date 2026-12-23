@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#142029">
 <title>Vesti — Seu mundo, seu estilo</title>
-<link rel="stylesheet" href="src/social.css?v=25">
+<link rel="stylesheet" href="src/social.css?v=26">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -50,12 +50,12 @@
  </nav>
  <div id="viewer" aria-label="Personagem Vesti Studio e seu pet em 3D"><div id="loading">Preparando seu personagem…</div></div>
  <div class="viewer-tools"><button class="glass" id="face-focus">Ver rosto</button><button class="glass" id="world-view" aria-pressed="false">Ver ambiente</button><button class="glass" id="reset-view" aria-label="Centralizar personagem">↻</button><button class="glass" id="motion" aria-pressed="false">Pausar</button><button class="glass" id="wave" disabled>Acenar</button><button class="glass" id="pet-open" aria-pressed="false">🐾 Pet</button></div>
- <div class="stage-footer"><div><small>SEU PERSONAGEM</small><h1 id="avatar-title">Vesti Studio</h1><p id="avatar-save-status" class="avatar-save-status" role="status" aria-live="polite"></p><p id="viewer-hint">Arraste para mover a câmera · pinça ou roda para aproximar</p></div><div class="stage-actions"><button class="glass explore-launch" id="explore-open">Passear <span aria-hidden="true">↗</span></button><button class="primary" id="open-studio">Personalizar <span aria-hidden="true">↗</span></button></div></div>
+ <div id="reward-preview" class="reward-preview" hidden><span id="reward-preview-label"></span><button type="button" class="glass" id="reward-preview-close">← Voltar à loja</button></div><div class="stage-footer"><div><small>SEU PERSONAGEM</small><h1 id="avatar-title">Vesti Studio</h1><p id="avatar-save-status" class="avatar-save-status" role="status" aria-live="polite"></p><p id="viewer-hint">Arraste para mover a câmera · pinça ou roda para aproximar</p></div><div class="stage-actions"><button class="glass explore-launch" id="explore-open">Passear <span aria-hidden="true">↗</span></button><button class="primary" id="open-studio">Personalizar <span aria-hidden="true">↗</span></button></div></div>
 <canvas id="explore-map" aria-label="Mapa acessível do Parque Vesti"></canvas>
  <section id="explore-overlay" aria-label="Controles do Parque Vesti" tabindex="-1" hidden>
   <header class="explore-header"><button type="button" class="glass" id="explore-exit">← Voltar</button><div class="explore-title"><small id="explore-mode-label">EXPLORAÇÃO 3D</small><h2 id="explore-title">Parque Vesti</h2></div><button type="button" class="glass" id="explore-reset" title="Retornar ao ponto inicial">↻ Reiniciar</button></header>
   <div id="mission-hud" class="mission-hud" hidden>
-   <div class="mission-info"><div class="mission-stats"><strong id="mission-count"></strong><span id="mission-time"></span></div><progress id="mission-progress" max="1" value="0" aria-label="Progresso da missão"></progress><p id="mission-instruction"></p><p id="mission-near" aria-live="off"></p><button type="button" class="glass" id="mission-pause" aria-pressed="false">Ⅱ Pausar</button></div>
+   <div class="mission-info"><div class="mission-stats"><strong id="mission-count"></strong><span id="mission-time"></span></div><progress id="mission-progress" max="1" value="0" aria-label="Progresso da missão"></progress><p id="mission-instruction"></p><p id="mission-near" aria-live="off"></p><div id="fish-timing" class="fish-timing" hidden><div class="fish-track" role="meter" aria-label="Tempo da pesca" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fish-window"></i><b id="fish-marker"></b></div><p id="fish-feedback"></p></div><button type="button" class="glass" id="mission-pause" aria-pressed="false">Ⅱ Pausar</button></div>
    <canvas id="mission-radar" width="160" height="160" aria-label="Minimapa: ponto branco é o personagem, pontos coloridos são objetivos"></canvas>
   </div>
   <section id="mission-finish" class="mission-finish" aria-labelledby="mission-result-title" hidden>
@@ -80,5 +80,5 @@
 </dialog>
 <dialog id="style-dialog"><form id="style-form"><h2>Salvar estilo</h2><label>Nome do estilo<input id="style-name" required maxlength="100" placeholder="Ex.: Streetwear"></label><div class="dialog-actions"><button type="button" id="cancel-style">Cancelar</button><button class="primary" type="submit">Salvar</button></div></form></dialog>
 </main>
-<script type="module" src="src/social-app.js?v=25"></script>
+<script type="module" src="src/social-app.js?v=26"></script>
 </body></html>

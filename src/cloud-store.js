@@ -1,6 +1,6 @@
 // Online account storage. This module doesn't use the browser or auth SDK
 // directly; its gateway is bound to a server-verified account UUID.
-import {emptyState,isValidState,isPhoto,StorageConflict} from './storage.js?v=25';
+import {emptyState,isValidState,isPhoto,StorageConflict} from './storage.js?v=26';
 
 const CLONE=globalThis.structuredClone;
 const photoIdsFor=state=>[...new Set([...state.wardrobe,...state.looks.flatMap(x=>x.items)].map(x=>x.photoId).filter(Boolean))].sort();

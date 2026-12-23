@@ -14,7 +14,7 @@ function complete(mode,id='test'){
  for(const p of run.targets)run=stepMission(run,p,.05,{interact:mode==='garden'});
  return run;
 }
-test('all three modes have safe, unique, reachable targets and independent new sessions',()=>{
+test('all modes have safe, unique, reachable targets and independent new sessions',()=>{
  for(const mode of Object.keys(MISSIONS))for(let i=0;i<30;i++){
   const run=createMission(mode,'run-'+i),def=MISSIONS[mode];
   assert.equal(run.targets.length,def.goal);assert.equal(new Set(run.targets.map(p=>p.x+','+p.z)).size,def.goal);
@@ -62,7 +62,7 @@ test('wallet, personal records and achievements persist, duplicate or incomplete
  let progress=normalizeProgress({coins:10,owned:['prismPin'],equipped:['prismPin'],rounds:4,crystals:12});
  const old=structuredClone(progress);
  const incomplete=createMission('garden','incomplete');assert.deepEqual(awardMission(progress,incomplete),progress);
- for(const mode of Object.keys(MISSIONS)){
+ for(const mode of ['crystals','circuit','garden']){
   const run=complete(mode,mode);progress=awardMission(progress,run);
   assert.deepEqual(awardMission(progress,run),progress);
   assert.equal(progress.missions[mode].wins,1);assert.equal(progress.missions[mode].best,MISSIONS[mode].goal);

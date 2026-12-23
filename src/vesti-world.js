@@ -72,6 +72,27 @@ export function createVestiWorld(THREE,scene){
  for(let i=0;i<5;i++){
   const angle=i*2.4;const crystal=shape(rewardPlant,new THREE.OctahedronGeometry(1),crystalMat,Math.cos(angle)*.075,.29+(i%3)*.055,Math.sin(angle)*.075,.065,.17+(i%3)*.025,.065);crystal.rotation.z=Math.sin(angle)*.25;
  }
+ // Additional earned décor, all anchored to the room rather than the avatar.
+ const moonLamp=group(roomBack,2.62,0,-1.47);moonLamp.visible=false;
+ const moonBlue=material(0x9cd9ff,.32);moonBlue.emissive?.set(0x305eae);
+ tube(moonLamp,dark,0,.05,0,.24,.10);
+ tube(moonLamp,gold,0,.38,0,.032,.68);
+ ell(moonLamp,moonBlue,0,.88,0,.29,.29,.29);
+ for(let i=0;i<5;i++){const a=i*2.4;ell(moonLamp,trim,Math.cos(a)*.16,.89+Math.sin(a)*.10,.24,.035,.045,.027)}
+ const fishTank=group(roomBack,2.23,0,-2.16);fishTank.visible=false;
+ box(fishTank,oak,0,.34,0,.92,.68,.42);
+ const aquarium=material(0x74bbcf,.32);aquarium.transparent=true;aquarium.opacity=.35;aquarium.depthWrite=false;
+ box(fishTank,aquarium,0,.96,0,.88,.55,.39);
+ box(fishTank,trim,0,.68,0,.94,.06,.45);box(fishTank,teal,0,1.25,0,.94,.06,.45);
+ const fish=[];
+ const orangeFish=material(0xeaa848,.45),coral=material(0xef929a,.6);
+ for(let i=0;i<3;i++){const f=group(fishTank,-.20+i*.20,.88+i*.08,0);fish.push(f);
+  ell(f,orangeFish,0,0,0,.080,.046,.025);ell(f,coral,-.076,0,0,.044,.055,.018);ell(f,dark,.049,.012,.022,.01,.01,.008)}
+ for(let i=0;i<5;i++)ell(fishTank,coral,-.3+i*.15,.74,0,.032,.08+(i%2)*.045,.045);
+ const auroraTrophy=group(roomBack,-.42,.60,-2.23);auroraTrophy.visible=false;
+ box(auroraTrophy,dark,0,.055,0,.26,.11,.26);tube(auroraTrophy,gold,0,.14,0,.085,.13);
+ const trophyGem=shape(auroraTrophy,new THREE.OctahedronGeometry(1),crystalMat,0,.36,0,.14,.25,.14);
+ const trophyTip=shape(auroraTrophy,new THREE.OctahedronGeometry(1),moonBlue,0,.65,0,.075,.10,.075);
  // A small picture and shelf.
  box(roomBack,oak,-2.05,1.93,-3.07,.75,.75,.10);box(roomBack,trim,-2.05,1.93,-3.005,.65,.65,.03);
  ell(roomBack,green,-2.05,1.98,-2.975,.25,.19,.015);ell(roomBack,cushion,-1.94,2.10,-2.958,.075,.075,.015);
@@ -153,13 +174,16 @@ export function createVestiWorld(THREE,scene){
   pet.position.y=value.place==='indoor'?.025:0;indoor.visible=value.place==='indoor';outdoor.visible=!indoor.visible;garden.visible=outdoor.visible;
   const equipped=value.progress?.equipped||[];
   rewardPlant.visible=equipped.includes('crystalPlant');
-  rug.color.set(equipped.includes('sunsetRug')?0xc97d50:0xc8d7c8);
-  line.color.set(equipped.includes('sunsetRug')?0xf3ce89:0x9cafad);
+  moonLamp.visible=equipped.includes('moonLamp');fishTank.visible=equipped.includes('fishTank');auroraTrophy.visible=equipped.includes('auroraTrophy');
+  rug.color.set(equipped.includes('neonRug')?0x51437f:equipped.includes('sunsetRug')?0xc97d50:0xc8d7c8);
+  line.color.set(equipped.includes('neonRug')?0xc38cff:equipped.includes('sunsetRug')?0xf3ce89:0x9cafad);line.emissive?.set(equipped.includes('neonRug')?0x5f268e:0x000000);
   const colors=coats[value.petCoat]||coats.sable;[fur,lightFur,earFur].forEach((m,i)=>m.color.set(colors[i]));
  }
  function update(dt){
   elapsed+=Math.min(.05,Math.max(0,dt));if(joy>=0){joy+=dt;if(joy>2.5)joy=-1}
   const happy=joy>=0?Math.sin(Math.PI*joy/2.5)**2:0;
+  if(fishTank.visible)fish.forEach((f,i)=>{f.position.x=Math.sin(elapsed*(.7+i*.15)+i*2.3)*.30;f.rotation.y=Math.cos(elapsed*(.7+i*.15)+i*2.3)<0?Math.PI:0});
+  if(auroraTrophy.visible){trophyGem.rotation.y=elapsed*.45;trophyTip.rotation.y=-elapsed*.65}
   torso.scale.y=1+.025*Math.sin(elapsed*2.4);
   tail.rotation.y=Math.sin(elapsed*(happy>0?12:4.6))*(.30+.52*happy);
   head.rotation.y=.13*Math.sin(elapsed*.85);head.rotation.z=.08*Math.sin(elapsed*1.4)+.12*happy;head.rotation.x=.065*Math.sin(elapsed*1.5)-.10*happy;
@@ -168,5 +192,5 @@ export function createVestiWorld(THREE,scene){
   paws.forEach((leg,i)=>leg.rotation.x=.09*happy*Math.sin(elapsed*8+i*Math.PI/2));
   mouth.scale.y=.012+.009*happy;
  }
- return {apply,update,view,objects:{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls},interact(){if(joy<0)joy=0;return true}};
+ return {apply,update,view,objects:{indoor,outdoor,pet,garden,rearWall,frontWall,sideWalls,moonLamp,fishTank,auroraTrophy},interact(){if(joy<0)joy=0;return true}};
 }
