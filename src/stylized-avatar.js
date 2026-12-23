@@ -3,7 +3,7 @@
 // tagged variants as the original Vesti characters.
 import * as THREE from 'three';
 import {addStudioTops} from './studio-tops.js?v=16';
-import {addStudioLower} from './studio-lower.js?v=16';
+import {addStudioLower} from './studio-lower.js?v=22';
 import {addStudioAccessories} from './studio-accessories.js?v=16';
 import {studioPalette} from './avatar-config.js?v=16';
 import {sanitizeFace} from './face-customization.js?v=15';
@@ -15,6 +15,8 @@ const origin=o=>o.userData.origin||[0,0,0];
 function addAt(parent,obj,x=0,y=0,z=0){const p=origin(parent);obj.position.set(x-p[0],y-p[1],z-p[2]);parent.add(obj);return obj}
 function joint(parent,name,x,y,z){const b=new THREE.Bone();b.name=name;b.userData.origin=[x,y,z];return addAt(parent,b,x,y,z)}
 function feature(parent,name,x,y,z){const g=new THREE.Group();g.name=name;g.userData.origin=[x,y,z];addAt(parent,g,x,y,z);return g}
+// Each lower garment's leg is explicitly tagged for the optional exploration rig.
+function walkPart(parent,side){const g=new THREE.Group();g.name=side<0?'walkLegL':'walkLegR';g.userData.walkSide=side;g.userData.origin=origin(parent);parent.add(g);return g}
 function variant(parent,slot,choice){const g=new THREE.Group();g.name=slot+'_'+choice;Object.assign(g.userData,tag(slot,choice));g.userData.origin=origin(parent);parent.add(g);return g}
 function mesh(parent,geo,ma,x,y,z,meta){const o=new THREE.Mesh(geo,ma);if(meta)Object.assign(o.userData,meta);return addAt(parent,o,x,y,z)}
 const sphere=new THREE.SphereGeometry(1,28,18),curlSphere=new THREE.SphereGeometry(1,16,12);
@@ -226,14 +228,15 @@ export function createStylizedAvatar(preset='vesti_studio'){
   const g=variant(pelvis,'bottom',style),color=studioPalette.bottom[style],ma=tint('bottom',color,style),meta={vesti_category:'bottom'};
   loft(g,[[.916,.151,.085,0,0,.81],[.959,.181,.108,-.001,0,.78],[1.02,.181,.111,0,0,.82],[1.047,.165,.105,0,0,.82]].map(([y,x,z,c,cx,p])=>[y,x*(female?1.13:1),z,c,cx,p]),ma,meta);
   for(const s of [-1,1]){
-   const x=s*.10,end=style==='shorts'?.57:.155;
-   loft(g,[[end,.075,.067,.004,x],[end+.027,.076,.067,.004,x],[.41,.081,.071,.004,x],[.58,.098,.085,.003,x],[.74,.112,.093,0,x],[.874,.111,.10,0,x],[.975,.094,.098,0,x]].filter(([y])=>y>=end).sort((a,b)=>a[0]-b[0]).map(([y,w,d,z,c])=>[y,w*(female?(y>.67?1.10:.94):1),d,z,c*(female?(y>.67?1.06:1):1)]),ma,meta);
-   if(style==='shorts')loft(g,[[.16,.043,.042,0,x],[.27,.05,.045,0,x],[.45,.071,.061,0,x],[.62,.076,.070,0,x]],skin);
-   if(style==='jeans'){tube(g,[[s*.176,.72,.031],[s*.168,.55,.047],[s*.158,.3,.035],[s*.155,.20,.027]],.0023,stitch);tube(g,[[s*.166,.961,.066],[s*.137,.932,.091],[s*.103,.924,.105]],.0025,stitch)}
+   const leg=walkPart(g,s),x=s*.10,end=style==='shorts'?.57:.155;
+   loft(leg,[[end,.075,.067,.004,x],[end+.027,.076,.067,.004,x],[.41,.081,.071,.004,x],[.58,.098,.085,.003,x],[.74,.112,.093,0,x],[.874,.111,.10,0,x],[.975,.094,.098,0,x]].filter(([y])=>y>=end).sort((a,b)=>a[0]-b[0]).map(([y,w,d,z,c])=>[y,w*(female?(y>.67?1.10:.94):1),d,z,c*(female?(y>.67?1.06:1):1)]),ma,meta);
+   if(style==='shorts')loft(leg,[[.16,.043,.042,0,x],[.27,.05,.045,0,x],[.45,.071,.061,0,x],[.62,.076,.070,0,x]],skin);
+   if(style==='jeans'){tube(leg,[[s*.176,.72,.031],[s*.168,.55,.047],[s*.158,.3,.035],[s*.155,.20,.027]],.0023,stitch);tube(leg,[[s*.166,.961,.066],[s*.137,.932,.091],[s*.103,.924,.105]],.0025,stitch)}
   }
  }
  for(const style of ['boots','casual','runner'])for(const s of [-1,1]){
   const g=variant(root,'footwear',style),x=s*.103,meta={vesti_category:'footwear'};
+  g.userData.walkSide=s;
   const color=studioPalette.footwear[style],ma=tint('footwear',color,style);
   loft(g,[[.005,.083,.147,.043,x,.7],[.018,.095,.160,.043,x,.68],[.052,.095,.159,.043,x,.68],[.063,.088,.151,.044,x,.72]],style==='boots'?rubber:sole);
   loft(g,[[.055,.086,.15,.043,x,.71],[.086,.088,.152,.044,x,.75],[.111,.083,.135,.035,x,.8],[.143,.070,.094,.006,x],[.177,.060,.066,-.008,x],[style==='boots'?.225:.181,.058,.061,-.009,x]],ma,meta);
@@ -253,7 +256,7 @@ export function createStylizedAvatar(preset='vesti_studio'){
  const necklace=variant(chest,'accessory','necklace');tube(necklace,[[-.083,1.641,.057],[-.074,1.58,.093],[0,1.505,.137],[.074,1.58,.093],[.083,1.641,.057]],.0035,metal);ell(necklace,0,1.493,.14,.011,.018,.005,metal);
  const bag=variant(chest,'accessory','backpack');ell(bag,0,1.365,-.183,.171,.232,.112,dark);ell(bag,0,1.29,-.265,.126,.107,.048,black);
  for(const s of [-1,1])tube(bag,[[s*.145,1.545,-.123],[s*.173,1.517,.061],[s*.167,1.39,.121],[s*.145,1.24,.114]],.016,dark);
- const ctx={THREE,root,chest,pelvis,head,female,arms,helpers:{M,tint,variant,mesh,ell,loft,seg,tube,box,feature},palette:{skin,sole,rubber,trim,dark,stitch,metal,black}};
+ const ctx={THREE,root,chest,pelvis,head,female,arms,helpers:{M,tint,variant,mesh,ell,loft,seg,tube,box,feature,walkPart},palette:{skin,sole,rubber,trim,dark,stitch,metal,black}};
  addStudioTops(ctx);addStudioLower(ctx);addStudioAccessories(ctx);
  // The previously available models also support independent accessory colors.
  for(const id of ['glasses','cap','necklace','watch','backpack'])root.traverse(o=>{if(o.userData.vesti_variant_slot==='accessory'&&o.userData.vesti_variant===id){const primary=o.children[0]?.material;if(primary)o.traverse(m=>{if(m.isMesh&&m.material===primary){m.material=tint('acc_'+id,'#'+primary.color.getHexString(),id);m.userData.vesti_category='acc_'+id}})}});
@@ -276,7 +279,7 @@ export function releaseStylizedAvatar(root){
  const geos=new Set(),materials=new Set();
  root.traverse(o=>{if(o.isMesh){if(o.geometry!==sphere&&o.geometry!==curlSphere)geos.add(o.geometry);materials.add(o.material)}});
  for(const g of geos)g.dispose();
- const shared=new Set([skin,skinLight,skinShadow,innerEar,sole,rubber,trim,dark,stitch,metal,black,white,iris,pupil,glint]);
+ const shared=new Set([sole,rubber,trim,dark,stitch,metal,black,white,pupil,glint]);
  for(const m of materials)if(!shared.has(m))m.dispose()
 }
 

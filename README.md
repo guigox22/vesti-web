@@ -1,3 +1,17 @@
+# Vesti Web — versão 0.22.0
+
+## Parque Vesti — movimentação livre
+
+- A partir do botão **Passear**, na tela inicial ou na aba Jogos, o usuário entra em um parque original em 3D. O personagem mantém o modelo, a roupa, os acessórios, os ajustes de corpo e rosto e o broche equipado. A casa e o pet continuam no ambiente normal e não são afetados pela caminhada.
+- **Computador:** WASD, setas do teclado ou direcional na tela. **Celular:** segure as setas do direcional; toques curtos também movem o personagem. Voltar (ou Esc) encerra o passeio; Reiniciar retorna ao ponto inicial.
+- A câmera acompanha o personagem com orientação fixa. O movimento diagonal é limitado à mesma velocidade máxima, há colisões com obstáculos e delimitação física do mapa. As articulações de quadril, joelho e tornozelo movimentam a roupa e os sapatos; os braços balançam durante a caminhada.
+- A cópia usada na exploração é independente do Estúdio: não altera pose, posição, aparência, câmera, casa ou salvamento da conta. A posição da exploração reinicia a cada visita. Não há recompensas por caminhar nesta versão; a Trilha dos Cristais e a loja continuam disponíveis.
+- Sem WebGL, o mesmo parque dispõe de um mapa 2D com os mesmos controles e detecção de obstáculos. É uma alternativa funcional, não uma representação tridimensional equivalente.
+- Testes: controles, velocidade, colisões, animação, pesos do esqueleto, ciclo de vida e interface. Validação adicional de geometria em Three r170, quando instalado localmente.
+- Próximo passo: cristais coletáveis no próprio parque e missões ligadas à progressão, após validar a caminhada em dispositivos reais.
+
+---
+
 # Vesti Web — versão 0.21.0
 
 ## Trilha dos Cristais, progressão e loja

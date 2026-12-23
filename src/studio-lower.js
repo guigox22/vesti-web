@@ -31,7 +31,7 @@ export const studioSocks = Object.freeze({
 
 export function addStudioLower(ctx){
   const {THREE,root,pelvis,female,helpers,palette}=ctx;
-  const {M,tint,variant,mesh,ell,loft,tube,box}=helpers;
+  const {M,tint,variant,mesh,ell,loft,tube,box,walkPart}=helpers;
   const {skin,sole,rubber,trim,dark,stitch,metal,black}=palette;
   const bottoms={vesti_category:'bottom'}, shoes={vesti_category:'footwear'}, socks={vesti_category:'socks'};
   const hip=female?1.13:1;
@@ -76,7 +76,7 @@ export function addStudioLower(ctx){
       const geo=new THREE.BufferGeometry();
       geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();
       mesh(g,geo,ma,0,0,0,bottoms);
-      for(const s of [-1,1])legSkin(g,s,.96);
+      for(const s of [-1,1])legSkin(walkPart(g,s),s,.96);
       belt(g,ma,1.033,.167);
       if(short){
         for(const s of [-1,1])tube(g,[[s*.036,.99,.111],[s*.066,.84,.129],[s*.089,.65,.137]],.0022,seam);
@@ -98,38 +98,38 @@ export function addStudioLower(ctx){
       bermuda:[[.545,.095,.081],[.585,.101,.087],[.74,.116,.1],[.874,.115,.103]]
     };
     for(const s of [-1,1]){
-      const x=s*.1;
-      loft(g,[...styles[id],[.975,.094,.098]].map(([y,w,d])=>[y,w*(female?(y>.67?1.1:.94):1),d,.003,x*(female&&y>.67?1.06:1),.88]),ma,bottoms);
-      if(shorter||id==='jogger')legSkin(g,s,end+.056);
+      const leg=walkPart(g,s),x=s*.1;
+      loft(leg,[...styles[id],[.975,.094,.098]].map(([y,w,d])=>[y,w*(female?(y>.67?1.1:.94):1),d,.003,x*(female&&y>.67?1.06:1),.88]),ma,bottoms);
+      if(shorter||id==='jogger')legSkin(leg,s,end+.056);
       if(id==='cargo'){
         const out=x+s*(female?.100:.103);
         // Cargo pocket includes gusset, overlapping flap, closure snap and top stitch.
-        loft(g,[[.60,.028,.045,.02,out],[.65,.034,.054,.022,out,.55],[.744,.037,.057,.022,out,.55],[.760,.025,.047,.022,out]],ma,bottoms);
-        ell(g,out,.750,.059,.035,.025,.028,ma,bottoms);
-        ell(g,out,.744,.080,.006,.006,.003,metal);
-        tube(g,[[out-s*.025,.72,.075],[out-s*.021,.62,.067],[out+s*.020,.62,.067],[out+s*.029,.719,.075]],.0023,seam);
+        loft(leg,[[.60,.028,.045,.02,out],[.65,.034,.054,.022,out,.55],[.744,.037,.057,.022,out,.55],[.760,.025,.047,.022,out]],ma,bottoms);
+        ell(leg,out,.750,.059,.035,.025,.028,ma,bottoms);
+        ell(leg,out,.744,.080,.006,.006,.003,metal);
+        tube(leg,[[out-s*.025,.72,.075],[out-s*.021,.62,.067],[out+s*.020,.62,.067],[out+s*.029,.719,.075]],.0023,seam);
       }
       if(id==='jogger'){
-        loft(g,[[.192,.056,.054,0,x],[.233,.065,.060,0,x]],ma,bottoms);
-        for(let i=0;i<8;i++){const a=2*Math.PI*i/8;tube(g,[[x+Math.sin(a)*.056,.195,Math.cos(a)*.054],[x+Math.sin(a)*.064,.227,Math.cos(a)*.060]],.0015,dark);}
-        tube(g,[[s*.165,.965,.071],[s*.157,.92,.085],[s*.132,.895,.105]],.0024,seam);
+        loft(leg,[[.192,.056,.054,0,x],[.233,.065,.060,0,x]],ma,bottoms);
+        for(let i=0;i<8;i++){const a=2*Math.PI*i/8;tube(leg,[[x+Math.sin(a)*.056,.195,Math.cos(a)*.054],[x+Math.sin(a)*.064,.227,Math.cos(a)*.060]],.0015,dark);}
+        tube(leg,[[s*.165,.965,.071],[s*.157,.92,.085],[s*.132,.895,.105]],.0024,seam);
       }
       if(id==='tailored'){
-        tube(g,[[x,.161,.061],[x,.38,.073],[x,.58,.087],[x,.75,.099],[x,.867,.104]],.0027,ma,bottoms);
-        tube(g,[[x+s*.065,.957,.076],[x+s*.046,.90,.099],[x+s*.025,.885,.104]],.0026,dark);
+        tube(leg,[[x,.161,.061],[x,.38,.073],[x,.58,.087],[x,.75,.099],[x,.867,.104]],.0027,ma,bottoms);
+        tube(leg,[[x+s*.065,.957,.076],[x+s*.046,.90,.099],[x+s*.025,.885,.104]],.0026,dark);
       }
       if(id==='wideleg'){
-        tube(g,[[x+s*.098,.16,.011],[x+s*.106,.41,.020],[x+s*.106,.59,.03],[x+s*.111,.80,.05],[x+s*.083,.96,.068]],.003,seam);
-        loft(g,[[.15,.102*(female?.94:1),.096,.003,x],[.18,.105*(female?.94:1),.098,.003,x]],ma,bottoms);
+        tube(leg,[[x+s*.098,.16,.011],[x+s*.106,.41,.020],[x+s*.106,.59,.03],[x+s*.111,.80,.05],[x+s*.083,.96,.068]],.003,seam);
+        loft(leg,[[.15,.102*(female?.94:1),.096,.003,x],[.18,.105*(female?.94:1),.098,.003,x]],ma,bottoms);
       }
       if(shorter){
         const w=(id==='bermuda'?.095:.112)*(female?(end>.67?1.1:.94):1),d=id==='bermuda'?.081:.092,c=x*(female&&end>.67?1.06:1);
-        loft(g,[[end-.003,w,d,.003,c],[end+.025,w+.004,d+.003,.003,c]],ma,bottoms);
+        loft(leg,[[end-.003,w,d,.003,c],[end+.025,w+.004,d+.003,.003,c]],ma,bottoms);
         if(id==='denimshorts'){
-          tube(g,[[c+s*.068,end+.01,.077],[c+s*.028,end+.01,.092],[c-s*.035,end+.01,.088]],.0022,seam);
-          tube(g,[[s*.168,.955,.064],[s*.142,.924,.092],[s*.103,.913,.105]],.0025,seam);
-          for(let i=0;i<4;i++)tube(g,[[c-.035+i*.020,end+.006,.091],[c-.034+i*.020,end-.003-(i%2)*.006,.092]],.0014,piping);
-        }else tube(g,[[s*.165,.958,.077],[s*.141,.912,.095],[s*.11,.889,.104]],.0022,dark);
+          tube(leg,[[c+s*.068,end+.01,.077],[c+s*.028,end+.01,.092],[c-s*.035,end+.01,.088]],.0022,seam);
+          tube(leg,[[s*.168,.955,.064],[s*.142,.924,.092],[s*.103,.913,.105]],.0025,seam);
+          for(let i=0;i<4;i++)tube(leg,[[c-.035+i*.020,end+.006,.091],[c-.034+i*.020,end-.003-(i%2)*.006,.092]],.0014,piping);
+        }else tube(leg,[[s*.165,.958,.077],[s*.141,.912,.095],[s*.11,.889,.104]],.0022,dark);
       }
     }
     if(id==='jogger')for(const s of [-1,1])tube(g,[[s*.008,1.034,.116],[s*.025,1.004,.118],[s*.02,.979,.119]],.0035,piping);
@@ -149,7 +149,7 @@ export function addStudioLower(ctx){
   };
 
   for(const [id,item] of Object.entries(studioFootwear))for(const s of [-1,1]){
-    const x=s*.103,g=variant(root,'footwear',id),ma=tint('footwear',item.color,id);
+    const x=s*.103,g=variant(root,'footwear',id),ma=tint('footwear',item.color,id);g.userData.walkSide=s;
     const open=id==='sandal'||id==='slides',trail=id==='hiking',formal=id==='oxford'||id==='loafer',skate=id==='skate',sport=id==='sport',high=id==='hightop';
     const soleDepth=formal?.148:trail?.168:open?.152:.161,soleW=formal?.089:trail?.099:.095,upperStart=open?.03:formal?.045:.055;
     loft(g,[[.006,soleW-.010,soleDepth-.010,.043,x,.66],[.016,soleW,soleDepth,.043,x,.66],[upperStart-.005,soleW,soleDepth,.043,x,.68],[upperStart,soleW-.003,soleDepth-.004,.043,x,.72]],(formal||trail||open)?rubber:sole,shoes);
@@ -242,21 +242,21 @@ export function addStudioLower(ctx){
     if(id==='none')continue;
     const g=variant(root,'socks',id),ma=tint('socks',item.color,id);
     for(const s of [-1,1]){
-      const x=s*.10,wide=female?.94:1;
+      const leg=walkPart(g,s),x=s*.10,wide=female?.94:1;
       const top=id==='ankle'?.178:id==='knee'?.574:id==='striped'?.358:.30;
       const rings=[[.033,.071,.140,.043,x,.8],[.056,.082,.147,.043,x,.74],[.082,.078,.142,.035,x,.78],[.103,.068,.099,.016,x],[.14,.049,.049,0,x],[.18,.046,.046,0,x],[.27,.053,.048,0,x],[.35,.066,.057,0,x],[.45,.075,.064,0,x],[.574,.074,.069,0,x]];
       const lower=rings.filter(r=>r[0]<top);
       const upper=rings.find(r=>r[0]>=top);
       const last=lower[lower.length-1],k=(top-last[0])/(upper[0]-last[0]);
       lower.push([top,...last.slice(1).map((a,i)=>a+(upper[i+1]===undefined?0:upper[i+1]-a)*k)]);
-      loft(g,lower.map(([y,w,d,z,c,p])=>[y,y>.13?w*wide:w,d,z,c,p]),ma,socks);
+      loft(leg,lower.map(([y,w,d,z,c,p])=>[y,y>.13?w*wide:w,d,z,c,p]),ma,socks);
       const topR=lower[lower.length-1],r=topR[1]*wide+.002,dep=topR[2]+.002;
-      loft(g,[[top-.021,r,dep,0,x],[top,r,dep,0,x]],ma,socks);
+      loft(leg,[[top-.021,r,dep,0,x],[top,r,dep,0,x]],ma,socks);
       if(id==='striped'||id==='knee'){
         const stripe=id==='striped'?dark:trim;
         for(let i=0;i<2;i++){
           const y=top-.037-i*.020;
-          loft(g,[[y,r+.001,dep+.001,0,x],[y+.008,r+.001,dep+.001,0,x]],stripe);
+          loft(leg,[[y,r+.001,dep+.001,0,x],[y+.008,r+.001,dep+.001,0,x]],stripe);
         }
       }
     }

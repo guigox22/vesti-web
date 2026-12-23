@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#142029">
 <title>Vesti — Seu mundo, seu estilo</title>
-<link rel="stylesheet" href="src/social.css?v=21">
+<link rel="stylesheet" href="src/social.css?v=22">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -50,7 +50,18 @@
  </nav>
  <div id="viewer" aria-label="Personagem Vesti Studio e seu pet em 3D"><div id="loading">Preparando seu personagem…</div></div>
  <div class="viewer-tools"><button class="glass" id="face-focus">Ver rosto</button><button class="glass" id="reset-view" aria-label="Centralizar personagem">↻</button><button class="glass" id="motion" aria-pressed="false">Pausar</button><button class="glass" id="wave" disabled>Acenar</button><button class="glass" id="pet-open" aria-pressed="false">🐾 Pet</button></div>
- <div class="stage-footer"><div><small>SEU PERSONAGEM</small><h1 id="avatar-title">Vesti Studio</h1><p id="avatar-save-status" class="avatar-save-status" role="status" aria-live="polite"></p><p id="viewer-hint">Arraste para girar o boneco · pinça ou roda para aproximar</p></div><button class="primary" id="open-studio">Personalizar <span aria-hidden="true">↗</span></button></div>
+ <div class="stage-footer"><div><small>SEU PERSONAGEM</small><h1 id="avatar-title">Vesti Studio</h1><p id="avatar-save-status" class="avatar-save-status" role="status" aria-live="polite"></p><p id="viewer-hint">Arraste para girar o boneco · pinça ou roda para aproximar</p></div><div class="stage-actions"><button class="glass explore-launch" id="explore-open">Passear <span aria-hidden="true">↗</span></button><button class="primary" id="open-studio">Personalizar <span aria-hidden="true">↗</span></button></div></div>
+<canvas id="explore-map" aria-label="Mapa acessível do Parque Vesti"></canvas>
+ <section id="explore-overlay" aria-label="Controles do Parque Vesti" hidden>
+  <header class="explore-header"><button type="button" class="glass" id="explore-exit">← Voltar</button><div class="explore-title"><small id="explore-mode-label">EXPLORAÇÃO 3D</small><h2>Parque Vesti</h2></div><button type="button" class="glass" id="explore-reset" title="Retornar ao ponto inicial">↻ Reiniciar</button></header>
+  <div class="explore-bottom"><div class="explore-control-box">
+    <div class="explore-dpad" aria-label="Direcional de movimento">
+     <button type="button" class="glass" data-direction="up" aria-label="Andar para frente">↑</button>
+     <button type="button" class="glass" data-direction="left" aria-label="Andar para esquerda">←</button><button type="button" class="glass" data-direction="down" aria-label="Andar para trás">↓</button><button type="button" class="glass" data-direction="right" aria-label="Andar para direita">→</button>
+    </div>
+    <p class="explore-keyboard">W A S D ou setas</p><p class="explore-touch">Segure uma seta para andar</p>
+   </div><div class="explore-tip"><span id="explore-status" role="status">Parado</span><p>Passeie e conheça o parque.</p></div></div>
+ </section>
 </section>
 <aside id="panel" hidden>
  <div class="panel-top"><div><small id="panel-kicker">VESTI STUDIO</small><h2 id="panel-title">Personalizar</h2></div><button class="icon-button" id="close-panel" aria-label="Fechar painel">×</button></div>
@@ -65,5 +76,5 @@
 </dialog>
 <dialog id="style-dialog"><form id="style-form"><h2>Salvar estilo</h2><label>Nome do estilo<input id="style-name" required maxlength="100" placeholder="Ex.: Streetwear"></label><div class="dialog-actions"><button type="button" id="cancel-style">Cancelar</button><button class="primary" type="submit">Salvar</button></div></form></dialog>
 </main>
-<script type="module" src="src/social-app.js?v=21"></script>
+<script type="module" src="src/social-app.js?v=22"></script>
 </body></html>
