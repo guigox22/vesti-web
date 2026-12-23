@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -25,10 +26,32 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Prepare Studio site
+        run: |
+          mkdir -p _site/src/assets _site/modelagem
+          cp index.html _site/
+          cp src/{social-app,avatar-config,cloud-auth,cloud-config,cloud-store,environment,face-customization,idle-motion,look-snapshot,recommendations,storage,studio-accessories,studio-catalog,studio-config,studio-lower,studio-tops,stylized-avatar,vesti-avatar,wardrobe-3d}.js src/social.css _site/src/
+          cp src/assets/vesti-landscape-*.webp _site/src/assets/
+          cp modelagem/vesti_studio*.webp _site/modelagem/
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
+          name: github-pages-${{ github.run_attempt }}
+      - name: Wait for artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in $(seq 1 12); do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT_NAME" --jq '.artifacts | map(select(.expired == false)) | length') || count=0
+            if [ "$count" = 1 ]; then exit 0; fi
+            sleep 5
+          done
+          echo "Pages artifact metadata was not available after 60 seconds."
+          exit 1
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
