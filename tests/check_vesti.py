@@ -51,10 +51,15 @@ class Collector(HTMLParser):
         if tag=='input' and 'data-accessory' in a:self.accessories.add(a['data-accessory'])
     def handle_endtag(self,tag):
         if tag=='select':self.select=None
-parser=Collector();parser.feed((ROOT/'index.html').read_text(encoding='utf8'))
+html=(ROOT/'index.html').read_text(encoding='utf8')
+parser=Collector();parser.feed(html)
 assert not [k for k,v in Counter(parser.ids).items() if v>1]
 assert parser.navs==['home','studio','styles','friends','account']
-assert {'stage','scene-nav','stage-footer'} <= parser.classes
+assert {'stage','scene-nav','stage-footer','entry-shell','entry-card'} <= parser.classes
+assert {'entry','entry-google','entry-guest','entry-status','entry-retry'} <= set(parser.ids)
+assert re.search(r'<main id="app"[^>]*hidden inert',html)
+assert re.search(r'<a class="brand"[^>]*>Vesti</a>',html)
+assert '<span>V.</span>' not in html
 assert {'viewer','panel','panel-content','face-focus','style-dialog','style-form','style-name','motion','weather'} <= set(parser.ids)
 assert not any(x in parser.ids for x in ['page-armario','calendar-connect','wardrobe-form','model-file'])
 js=(ROOT/'src/social-app.js').read_text(encoding='utf8')

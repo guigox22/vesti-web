@@ -7,10 +7,14 @@ import {verifiedAppearance} from './look-snapshot.js?v=16';
 import {initializeCloud,loginWithGoogle} from './cloud-auth.js?v=16';
 import {environmentFor,sceneLighting,phaseLabel,weatherLabel} from './environment.js?v=11';
 import {forecastURL,normalizeForecast} from './recommendations.js?v=15';
+import {GOOGLE_CLIENT_ID,GUEST_SESSION_KEY,entryMode,displayGoogleProfile} from './entry-session.js?v=17';
 
 const $=id=>document.getElementById(id), app=$('app'),stage=$('stage'), panel=$('panel'),content=$('panel-content');
 const models={vesti_studio:'Masculino',vesti_studio_female:'Feminino'};
 const guest=await openVestiStore(),cloud=await initializeCloud(),store=cloud.store||guest;
+let entered=false,googleProfile=null,googleLoad=null;
+const guestChoice=()=>{try{return sessionStorage.getItem(GUEST_SESSION_KEY)==='yes'}catch{return false}};
+function rememberGuest(value){try{if(value)sessionStorage.setItem(GUEST_SESSION_KEY,'yes');else sessionStorage.removeItem(GUEST_SESSION_KEY)}catch{}}
 const saved=store.state.avatarSettings||{};
 let preset=saved.preset==='vesti_studio_female'||saved.preset==='vesti_female'?'vesti_studio_female':'vesti_studio';
 let customizations={...saved.customizations,...Object.fromEntries(Object.keys(models).map(id=>[id,sanitizeCustomization(id,saved.customizations?.[id])]))};
@@ -30,6 +34,7 @@ function setDirty(){dirty=true;editRevision++;apply();const save=$('save-charact
 function apply(){viewer?.apply(config(),body());$('avatar-title').textContent='Vesti Studio · '+models[preset]}
 function changeModel(id){if(preset===id)return;preset=id;dirty=true;editRevision++;focused=false;$('face-focus').textContent='Ver rosto';viewer?.select(id);apply();renderPanel()}
 function navigate(next){
+ if(!entered)return;
  if(!['home','studio','styles','friends','account'].includes(next))next='home';page=next;app.dataset.page=page;panel.hidden=page==='home';
  for(const b of document.querySelectorAll('.scene-nav button')){if(b.dataset.page===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  if(page!=='home'){const labels={studio:'Personalizar',styles:'Meus estilos',friends:'Amigos',account:'Minha conta'};$('panel-title').textContent=labels[page];renderPanel()}
@@ -84,7 +89,7 @@ function renderStudio(){
  const actions=node('div','actions'),save=button(dirty?'Salvar personagem •':'Salvar personagem',saveCharacter,'primary');save.id='save-character';save.disabled=busy||store.readOnly;actions.append(save,button('Salvar estilo',()=>{$('style-name').value='';$('style-dialog').showModal()}));content.append(actions);
  if(store.readOnly)content.append(node('p','note',store.message))
 }
-async function persist(fn,success){if(sessionLocked||busy||store.readOnly){toast(store.message||'Aguarde ou recarregue antes de salvar.');return false}busy=true;try{await store.save(fn(store.state));toast(success);return true}catch(e){toast(e.message||'Não foi possível confirmar o salvamento.');return false}finally{busy=false}}
+async function persist(fn,success){if(!entered||sessionLocked||busy||store.readOnly){toast(store.message||'Aguarde ou recarregue antes de salvar.');return false}busy=true;try{await store.save(fn(store.state));toast(success);return true}catch(e){toast(e.message||'Não foi possível confirmar o salvamento.');return false}finally{busy=false}}
 async function saveCharacter(){const revision=editRevision,value=structuredClone(settings());if(await persist(s=>withAvatarSettings(s,value),cloud.user?'Personagem salvo na sua conta.':'Personagem salvo neste dispositivo.')){dirty=revision!==editRevision;if(page==='studio')renderPanel(true)}}
 $('cancel-style').onclick=()=>$('style-dialog').close();
 $('style-form').onsubmit=async e=>{e.preventDefault();const name=$('style-name').value.trim(),look=structuredClone(appearance());if(await persist(s=>withCompleteLook(s,[],look,name),'Estilo salvo!')){$('style-dialog').close();navigate('styles')}};
@@ -97,29 +102,70 @@ function renderStyles(){
 function renderFriends(){heading(content,'Seu mundo social','A próxima etapa do Vesti será conectar pessoas e seus personagens. Amigos, visitas, presentes e chat ainda não estão disponíveis.')}
 function exportBackup(){if(store.readOnly&&cloud.configured){toast('Dados da conta indisponíveis.');return}const blob=new Blob([JSON.stringify({exportVersion:1,source:cloud.user?'conta':'navegador',exportedAt:new Date().toISOString(),state:store.state},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='vesti-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function renderAccount(){
- const info=cloud.user?(cloud.user.user_metadata?.full_name||cloud.user.email||'Conta Google'):'Seu dispositivo';
- heading(content,info,cloud.user?'Personagens e estilos vinculados à conta Google.':cloud.configured?'Entre com Google para acessar seus personagens na nuvem.':'O salvamento local funciona normalmente. A integração da conta Google com a nuvem ainda precisa ser configurada.');
+ const info=cloud.user?(cloud.user.user_metadata?.full_name||cloud.user.email||'Conta Google'):googleProfile?.name||'Seu dispositivo';
+ heading(content,info,cloud.user?'Personagens e estilos vinculados à conta Google.':googleProfile?'Perfil Google nesta sessão. Personagens e estilos são salvos localmente neste navegador.':cloud.configured?'Você está como visitante. Entre com Google para acessar seus personagens na nuvem.':'Você está como visitante. O salvamento local funciona normalmente; a sincronização na nuvem ainda precisa ser configurada.');
  if(cloud.error)content.append(node('p','note',cloud.error));
- if(cloud.user||cloud.error&&cloud.client){content.append(button('Sair da conta Google',async()=>{if(dirty&&!confirm('Sair sem salvar as alterações?'))return;const {error}=await cloud.client.auth.signOut({scope:'local'});if(error){toast('Não foi possível sair.');return}location.reload()},'account-button'))}
- else if(cloud.configured){content.append(button('Entrar com Google',async()=>{try{await loginWithGoogle(cloud.client,location.origin+location.pathname)}catch(e){toast(e.message)}},'primary account-button'))}
- else{const google=node('div');google.id='google-local';content.append(google);showGoogleProfile(google)}
+ if(cloud.user)content.append(button('Sair da conta Google',()=>returnToLogin(true),'account-button'));
+ else{
+  if(!googleProfile)content.append(button('Entrar com Google',()=>returnToLogin(false),'primary account-button'));
+  content.append(button(googleProfile?'Desconectar perfil e sair':'Sair e voltar ao login',()=>returnToLogin(false),'account-button'));
+ }
  if(store.readOnly)content.append(node('p','note',store.message));
  content.append(button('Exportar backup',exportBackup,'account-button'));
- content.append(node('p','note','Os dados anteriores foram preservados. O novo Vesti usa somente os modelos Studio e o catálogo virtual.'));
 }
-let googleProfile=null,googleLoading=false;
-function showGoogleProfile(element){
- if(googleProfile){element.append(node('p','note','Perfil Google: '+googleProfile),button('Desconectar perfil',()=>{googleProfile=null;window.google?.accounts?.id?.disableAutoSelect();renderPanel()},'account-button'));return}
- const render=()=>{if(!element.isConnected||!window.google?.accounts?.id)return;element.replaceChildren(node('p','note','O login abaixo identifica apenas o perfil nesta sessão; não sincroniza dados.'));window.google.accounts.id.initialize({client_id:'258757702973-m4m6iq6odrcjh70ou04qbsnmpksqlvsb.apps.googleusercontent.com',callback:({credential})=>{try{const payload=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));googleProfile=String(payload.name||payload.email||'Google');renderPanel()}catch{toast('Não foi possível exibir o perfil Google.')}},auto_select:false});window.google.accounts.id.renderButton(element,{type:'standard',theme:'outline',size:'medium',shape:'pill',text:'signin_with',locale:'pt-BR'})};
- element.append(node('p','note','O login abaixo identifica apenas o perfil nesta sessão; não sincroniza dados.'));
- if(window.google?.accounts?.id)render();else if(!googleLoading){googleLoading=true;const script=node('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=()=>{googleLoading=false;const current=$('google-local');if(current)showGoogleProfile(current)};script.onerror=()=>{googleLoading=false;element.append(node('p','note','Login Google indisponível.'))};document.head.append(script)}
+function entryStatus(message='',error=false){$('entry-status').textContent=message;$('entry-status').dataset.error=String(error)}
+function loadGoogleIdentity(){
+ if(window.google?.accounts?.id)return Promise.resolve(window.google.accounts.id);
+ if(googleLoad)return googleLoad;
+ googleLoad=new Promise((resolve,reject)=>{const script=node('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=()=>window.google?.accounts?.id?resolve(window.google.accounts.id):reject(Error('Login Google indisponível.'));script.onerror=()=>reject(Error('Login Google indisponível.'));document.head.append(script)}).catch(error=>{googleLoad=null;throw error});
+ return googleLoad;
+}
+async function showEntry(){
+ const mode=entryMode(cloud,guestChoice());
+ if(mode==='cloud'||mode==='guest'){enterApp(mode);return}
+ if(mode==='blocked'){
+  entryStatus(cloud.error||'Não foi possível validar a sessão. Tente novamente.',true);
+  $('entry-retry').hidden=false;$('entry-retry').onclick=()=>location.reload();
+  if(cloud.client){$('entry-signout').hidden=false;$('entry-signout').onclick=async()=>{try{const {error}=await cloud.client.auth.signOut({scope:'local'});if(error)throw error;lockAndReload()}catch{entryStatus('Não foi possível encerrar a sessão. Tente novamente.',true)}}}
+  return;
+ }
+ const google=$('entry-google');
+ $('entry-guest').hidden=false;$('entry-divider').hidden=false;$('entry-guest').onclick=()=>enterApp('guest');
+ if(cloud.configured){
+  $('entry-note').textContent='Entre com sua conta Google para acessar seus personagens em diferentes dispositivos.';
+  const signIn=button('Entrar com Google',async()=>{signIn.disabled=true;entryStatus('Conectando com Google…');try{await loginWithGoogle(cloud.client,location.origin+location.pathname)}catch(e){entryStatus(e.message||'Não foi possível iniciar o login.',true);signIn.disabled=false}});
+  google.replaceChildren(signIn);entryStatus();
+ }else{
+  $('entry-note').textContent='Nesta versão, o Google identifica seu perfil nesta sessão. Seus personagens e estilos ainda ficam neste dispositivo.';
+  entryStatus('Carregando login Google…');
+  try{const identity=await loadGoogleIdentity();if(entered)return;
+   identity.initialize({client_id:GOOGLE_CLIENT_ID,callback:({credential})=>{if(entered||sessionLocked)return;try{googleProfile=displayGoogleProfile(credential);enterApp('profile')}catch{entryStatus('Não foi possível ler o perfil Google. Tente novamente ou continue como visitante.',true)}},auto_select:false});
+   google.replaceChildren();identity.renderButton(google,{type:'standard',theme:'filled_black',size:'large',shape:'rectangular',text:'signin_with',locale:'pt-BR',width:Math.min(390,Math.max(200,Math.floor(google.parentElement.getBoundingClientRect().width)))});
+   entryStatus();
+  }catch{if(!entered){entryStatus('O login Google está indisponível. Você pode acessar como visitante ou tentar novamente.',true);$('entry-retry').hidden=false;$('entry-retry').onclick=()=>location.reload()}}
+ }
+}
+function enterApp(kind){
+ if(entered||sessionLocked)return;
+ if(kind==='cloud'&&entryMode(cloud)!=='cloud')return;
+ if(kind!=='cloud'&&entryMode(cloud)!=='login')return;
+ if(kind==='profile'&&!googleProfile)return;
+ entered=true;rememberGuest(kind==='guest');
+ $('entry').hidden=true;app.inert=false;app.hidden=false;app.focus({preventScroll:true});
+ apply();weatherUpdate();refreshWeather();setInterval(weatherUpdate,60000);setInterval(refreshWeather,15*60000);initializeViewer();
+}
+async function returnToLogin(signOutCloud=false){
+ if(sessionLocked||busy)return;
+ if(dirty&&!confirm('Sair sem salvar as alterações?'))return;
+ if(signOutCloud){try{const {error}=await cloud.client.auth.signOut({scope:'local'});if(error)throw error}catch{toast('Não foi possível sair. Tente novamente.');return}}
+ window.google?.accounts?.id?.disableAutoSelect();lockAndReload();
 }
 function renderPanel(keepScroll=false){const top=keepScroll?content.scrollTop:0;content.replaceChildren();if(page==='studio')renderStudio();else if(page==='styles')renderStyles();else if(page==='friends')renderFriends();else if(page==='account')renderAccount();content.scrollTop=top}
 
 for(let i=0;i<54;i++){const dot=node('div','drop');dot.style.setProperty('--x',(i*83%103)+'%');dot.style.setProperty('--dur',(.7+(i%8)*.12)+'s');dot.style.setProperty('--delay',(-i*.17)+'s');$('weather-fx').append(dot)}
 function weatherUpdate(){environment=environmentFor(weather);stage.dataset.phase=environment.phase;stage.dataset.weather=environment.weather;$('weather').textContent=weather?.current?Math.round(weather.current.temp)+'° · São Paulo · '+weatherLabel[environment.weather]:'⌁ '+phaseLabel[environment.phase]+' · clima indisponível';viewer?.lighting(environment)}
 async function refreshWeather(){try{const resp=await fetch(forecastURL(-23.55,-46.63),{signal:AbortSignal.timeout(9000)});if(!resp.ok)throw Error();weather=normalizeForecast(await resp.json())}catch{weather=null}weatherUpdate()}
-$('weather').onclick=refreshWeather;weatherUpdate();refreshWeather();setInterval(weatherUpdate,60000);setInterval(refreshWeather,15*60000);
+$('weather').onclick=refreshWeather;
 
 async function initializeViewer(){
  const canvas=$('viewer');let root=null,renderer,scene,camera,controls,lighting,rootPreset,idle,face;
@@ -145,11 +191,11 @@ async function initializeViewer(){
   const select=id=>{img.src='modelagem/'+(id==='vesti_studio_female'?'vesti_studio_feminino_preview.webp':'vesti_studio_preview.webp')};viewer={select,apply(){},resize(){},focus(){},lighting(){}};select(preset);$('viewer-hint').textContent='Prévia estática · alterações salvas, mas o 3D está indisponível';for(const id of ['face-focus','reset-view','motion'])$(id).disabled=true
  }
 }
-function lockAndReload(){if(sessionLocked)return;sessionLocked=true;dirty=false;store.close();if(store!==guest)guest.close();document.body.style.visibility='hidden';location.replace(new URL('./',location.href).href)}
+function lockAndReload(){if(sessionLocked)return;sessionLocked=true;dirty=false;rememberGuest(false);store.close();if(store!==guest)guest.close();document.body.style.visibility='hidden';location.replace(new URL('./',location.href).href)}
 if(cloud.configured)cloud.client?.auth.onAuthStateChange((event,session)=>{
  const changed=['SIGNED_IN','TOKEN_REFRESHED','INITIAL_SESSION'].includes(event)&&cloud.user&&session?.user?.id!==cloud.user.id;
  const signedOut=event==='SIGNED_OUT'&&Boolean(cloud.store),signedIn=event==='SIGNED_IN'&&!cloud.user&&!cloud.store&&session?.user?.id;
  if(changed||signedOut||signedIn)lockAndReload()
 });
-apply();initializeViewer();
+showEntry();
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});

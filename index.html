@@ -5,14 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#142029">
 <title>Vesti — Seu mundo, seu estilo</title>
-<link rel="stylesheet" href="src/social.css?v=16">
+<link rel="stylesheet" href="src/social.css?v=17">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<main id="app" data-page="home">
+<main id="entry" class="entry-shell" aria-labelledby="entry-title">
+ <section class="entry-main">
+  <header class="entry-header"><span class="entry-brand">Vesti</span></header>
+  <div class="entry-card">
+   <h1 id="entry-title">Boas-vindas ao Vesti.</h1>
+   <p class="entry-intro">Entre para criar seu personagem, personalizar seu estilo e fazer parte do nosso mundo.</p>
+   <div class="entry-actions">
+    <div id="entry-google" class="entry-google" aria-label="Login Google"></div>
+    <p id="entry-status" class="entry-status" role="status" aria-live="polite">Verificando a sessão…</p>
+    <div id="entry-divider" class="entry-divider" hidden><span>ou</span></div>
+    <button type="button" id="entry-guest" class="entry-guest" hidden>Continuar como visitante</button>
+    <button type="button" id="entry-retry" class="entry-guest" hidden>Tentar novamente</button>
+    <button type="button" id="entry-signout" class="entry-guest" hidden>Encerrar sessão</button>
+   </div>
+   <p id="entry-note" class="entry-note"></p>
+  </div>
+ </section>
+ <section class="entry-art" aria-label="Personagens Vesti Studio">
+  <div class="entry-art-shade"></div>
+  <div class="entry-characters" aria-hidden="true">
+   <img class="entry-character entry-male" src="modelagem/vesti_studio_preview.webp" alt="">
+   <img class="entry-character entry-female" src="modelagem/vesti_studio_feminino_preview.webp" alt="">
+  </div>
+  <div class="entry-art-caption"><h2>Seu mundo, seu estilo.</h2></div>
+ </section>
+ <noscript><p class="entry-noscript">Ative o JavaScript para acessar o Vesti.</p></noscript>
+</main>
+<main id="app" data-page="home" tabindex="-1" hidden inert>
 <section id="stage" class="stage" data-phase="day" data-weather="unknown">
  <div class="scene-sky"></div><div class="scene-haze"></div><div id="weather-fx" aria-hidden="true"></div>
- <header class="stage-header"><a class="brand" href="#home" aria-label="Vesti, início"><span>V.</span> Vesti</a><button id="weather" class="glass weather" title="Atualizar clima em São Paulo">⌁ &nbsp; Ambiente local</button></header>
+ <header class="stage-header"><a class="brand" href="#home" aria-label="Vesti, início">Vesti</a><button id="weather" class="glass weather" title="Atualizar clima em São Paulo">⌁ &nbsp; Ambiente local</button></header>
  <nav class="scene-nav" aria-label="Navegação principal">
  <button type="button" data-page="home" aria-current="page"><span aria-hidden="true">⌂</span>Início</button>
  <button type="button" data-page="studio"><span aria-hidden="true">✧</span>Estúdio</button>
@@ -31,5 +58,5 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="style-dialog"><form id="style-form"><h2>Salvar estilo</h2><label>Nome do estilo<input id="style-name" required maxlength="100" placeholder="Ex.: Streetwear"></label><div class="dialog-actions"><button type="button" id="cancel-style">Cancelar</button><button class="primary" type="submit">Salvar</button></div></form></dialog>
 </main>
-<script type="module" src="src/social-app.js?v=16"></script>
+<script type="module" src="src/social-app.js?v=17"></script>
 </body></html>

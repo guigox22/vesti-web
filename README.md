@@ -1,3 +1,14 @@
+# Vesti Web — versão 0.17.0
+
+## Entrada e sessão
+
+- A abertura agora mostra uma tela de boas-vindas e login antes do Estúdio. A marca no cenário e na entrada é somente o texto Vesti, sem o quadrado verde.
+- A sessão Google verificada pelo Supabase (quando configurado) continua persistente e abre diretamente o personagem da conta após validação no servidor. Uma sessão inválida não abre o espaço privado nem o espaço local silenciosamente.
+- Enquanto o Supabase ainda não está provisionado, o botão oficial Google Identity Services identifica apenas o perfil nesta sessão. O token não é guardado, não é usado como autorização e não vincula os dados locais à conta Google. O modo visitante é explicitamente permitido; a escolha do visitante vive apenas na aba. A ação Sair retorna à entrada. Não existe cadastro por senha nesta versão.
+- O cenário e a renderização do personagem só são iniciados depois da entrada. A coleção Studio e os registros salvos da versão anterior permanecem intactos.
+
+---
+
 # Vesti Web — versão 0.16.0
 
 ## Nova direção: estúdio de personagens e futura rede social
