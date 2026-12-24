@@ -1,6 +1,6 @@
-import {createEstateVisuals} from './estate-visuals.js?v=35';
-import {normalizeLand,garageStage,HOME_POND,pondSize,HOME_TREES,EXTRA_TREES,GARAGE,FIELD_FENCES} from './home-land.js?v=35';
-import {hasDog,normalizeWorld} from './world-state.js?v=35';
+import {createEstateVisuals} from './estate-visuals.js?v=36';
+import {normalizeLand,garageStage,HOME_POND,pondSize,HOME_TREES,EXTRA_TREES,GARAGE,FIELD_FENCES} from './home-land.js?v=36';
+import {hasDog,normalizeWorld} from './world-state.js?v=36';
 // Original little Vesti home and dog built from reusable geometry.
 // House, ground and pet are fixed objects in one world; the camera orbits them.
 export function createVestiWorld(THREE,scene){

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#142029">
 <title>Vesti — Seu mundo, seu estilo</title>
-<link rel="stylesheet" href="src/social.css?v=32">
+<link rel="stylesheet" href="src/social.css?v=36">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -57,7 +57,7 @@
   <div id="home-walk-tools" class="home-walk-tools" hidden><button type="button" class="glass" id="home-walk-door">Entrar em casa</button><button type="button" class="glass" id="home-walk-upgrade">＋ Evoluir</button><span class="glass land-walk-coins" id="home-walk-coins"></span></div>
   <div id="online-hud" class="online-hud" hidden><strong id="online-status" role="status">Conectando…</strong><p id="online-target"></p><button type="button" class="glass" id="online-chat">Bate-papo</button></div>
   <div id="mission-hud" class="mission-hud" hidden>
-   <div class="mission-info"><div class="mission-stats"><strong id="mission-count"></strong><span id="mission-time"></span></div><progress id="mission-progress" max="1" value="0" aria-label="Progresso da missão"></progress><p id="mission-instruction"></p><p id="mission-near" aria-live="off"></p><div id="fish-timing" class="fish-timing" hidden><div class="fish-track" role="meter" aria-label="Tempo da pesca" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fish-window"></i><b id="fish-marker"></b></div><p id="fish-feedback"></p></div><button type="button" class="glass" id="mission-pause" aria-pressed="false">Ⅱ Pausar</button></div>
+   <div class="mission-info"><div class="mission-stats"><strong id="mission-count"></strong><span id="mission-time"></span></div><progress id="mission-progress" max="1" value="0" aria-label="Progresso da missão"></progress><div class="mission-phase-line"><span id="mission-difficulty"></span><span id="mission-phase" hidden></span></div><p id="mission-instruction"></p><p id="mission-near" aria-live="off"></p><div id="fish-timing" class="fish-timing" hidden><div class="fish-track" role="meter" aria-label="Tempo da pesca" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fish-window"></i><b id="fish-marker"></b></div><p id="fish-feedback"></p></div><div id="mission-code" class="mission-code" hidden><p id="mission-code-display" aria-live="polite"></p><div class="code-buttons"><button type="button" data-code="0" aria-label="1 triângulo">▲</button><button type="button" data-code="1" aria-label="2 círculo">●</button><button type="button" data-code="2" aria-label="3 losango">◆</button><button type="button" data-code="3" aria-label="4 quadrado">■</button></div></div><button type="button" class="glass" id="mission-pause" aria-pressed="false">Ⅱ Pausar</button></div>
    <canvas id="mission-radar" width="160" height="160" aria-label="Minimapa: ponto branco é o personagem, pontos coloridos são objetivos"></canvas>
   </div>
   <section id="mission-finish" class="mission-finish" aria-labelledby="mission-result-title" hidden>
@@ -101,7 +101,7 @@ const watchdog = setTimeout(() => {
  if (status.textContent === 'Verificando a sessão…') showStartupError('O Vesti está demorando para iniciar. Verifique a conexão ou tente novamente.');
 }, 30000);
 try {
- await import('./src/social-app.js?v=35');
+ await import('./src/social-app.js?v=36');
 } catch (error) {
  console.error('Vesti: falha na inicialização', error);
  showStartupError('Não foi possível carregar o Vesti. Tente novamente. Seus dados salvos não foram apagados.');

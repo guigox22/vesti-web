@@ -1,5 +1,5 @@
 // Account-scoped upgrades paid exclusively with the existing virtual wallet.
-import {normalizeProgress} from './progression.js?v=32';
+import {normalizeProgress} from './progression.js?v=36';
 import {newWalker,stepWalker} from './explore-motion.js?v=32';
 export const LAND_LEVEL_STEP=10, LAND_MAX_LEVEL=100;
 export const landLevel=stage=>stage*LAND_LEVEL_STEP;

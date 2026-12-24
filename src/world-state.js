@@ -1,5 +1,5 @@
-import {normalizeLand} from './home-land.js?v=35';
-import {normalizeProgress,levelInfo} from './progression.js?v=32';
+import {normalizeLand} from './home-land.js?v=36';
+import {normalizeProgress,levelInfo} from './progression.js?v=36';
 // Pet habitat is upgraded with coins; account experience unlocks selectable breeds.
 export const PET_COATS=Object.freeze({sable:'Caramelo',cream:'Creme',charcoal:'Cinza'});
 export const PET_BREEDS=Object.freeze(Object.fromEntries([

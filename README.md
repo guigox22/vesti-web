@@ -1,3 +1,16 @@
+# Vesti Web — versão 0.32.0
+
+## Arcade Vesti: missões 3D, economia e progressão
+
+- Seis jogos ativos: Pesca de Precisão, Logística Expressa, Rally Aurora, Mina de Relíquias, Rede de Energia e Patrulha de Drones. Todos têm etapas, controles de movimento e interação, radar, objetivos, dificuldade e resultados por medalha. Os modos simples antigos foram retirados do catálogo, sem apagar registros antigos.
+- Cinco dificuldades desbloqueadas nos níveis 1, 10, 25, 50 e 75. Novas missões têm XP ajustado por `0.85 / min(1.65, 1 + (nivel - 1) * 0.008)` e uma redução adicional ao jogar abaixo da maior dificuldade desbloqueada. A redução inicial de 15% se aplica à experiência nova; níveis, moedas e conquistas antigas não são retirados. Os patamares de evolução do terreno permanecem.
+- Medalhas bronze, prata e ouro pagam 80%, 90% e 100% da recompensa máxima da missão, respectivamente; missões não concluídas não pagam. O nível, a dificuldade e os objetivos determinam recompensas; pontuação e conclusão são validadas no cliente. O sistema ainda não é uma economia autoritativa no servidor.
+- Limites de tempo e pagamentos foram verificados por simulações determinísticas das 30 combinações de jogos e dificuldades. Valores iniciais devem ser refinados com telemetria e testes de jogadores reais.
+- Referências de design: [Roblox — Balance virtual economies](https://create.roblox.com/docs/production/game-design/balance-virtual-economies), [Unity — Building a game economy](https://unity.com/how-to/building-game-economy-guide-part-2). Implementação original do Vesti.
+- Futuro: minigame de jet ski vinculado ao desbloqueio do lago no nível 40 (ainda não implementado).
+
+---
+
 # Vesti Web — versão 0.31.2
 
 ## Meu terreno: evolução com moedas Vesti

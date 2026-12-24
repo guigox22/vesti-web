@@ -1,5 +1,5 @@
 import {sanitizeCustomization} from './avatar-config.js?v=29';
-import {SHOP} from './progression.js?v=32';
+import {SHOP} from './progression.js?v=36';
 import {canStand} from './explore-motion.js?v=32';
 export const CODE=/^[0-9A-F]{16}$/;
 export const codeFor=value=>String(value??'').trim().replaceAll('-','').toUpperCase();

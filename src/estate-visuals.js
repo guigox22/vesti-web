@@ -1,6 +1,6 @@
 // Higher land milestones, original stylized architecture. The unlocked design is
 // generated on demand; unchanged stages do not rebuild on each account sync.
-import {houseSize,garageSize,garageStage,HOME_POND,pondSize,jetSkiPosition,greenPlot,fieldPlot} from './home-land.js?v=35';
+import {houseSize,garageSize,garageStage,HOME_POND,pondSize,jetSkiPosition,greenPlot,fieldPlot} from './home-land.js?v=36';
 
 export function createEstateVisuals(THREE,{garden,indoor,rearWall,mainTree,pet,head,torso,group,shape,box,ell,tube,material}){
  const stone=material(0xe2d3b8,.72),white=material(0xf5edda,.65),sand=material(0xc0a984,.8),wood=material(0x9a6445,.74),woodDark=material(0x694b36),slate=material(0x314b5b,.53),charcoal=material(0x233943,.52),bronze=material(0xb78a4b,.42),gold=material(0xe3ba65,.35),glass=material(0x6aaebe,.28),glassDark=material(0x38667b,.26),reflection=material(0xb4dce7,.35),cream=material(0xffedca),soil=material(0x725443),leaf=material(0x36835e),sage=material(0x79a96a),rose=material(0xe68ca7),violet=material(0xaa8ad5),blue=material(0x85c7d9),red=material(0xcc6468),water=material(0x4db8cf,.24);
