@@ -1,0 +1,40 @@
+{
+  "sourceCommit": "4582808d24ba987cb8d8e80327eea341b835ad38",
+  "method": "trechos originais em Node vm; DOM e armazenamento simulados explicitamente",
+  "results": [
+    {
+      "name": "vestiLooks com JSON inválido",
+      "status": "FALHA_REPRODUZIDA",
+      "message": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+    },
+    {
+      "name": "vestiWardrobe com objeto em vez de array",
+      "status": "FALHA_REPRODUZIDA",
+      "message": "wardrobe.filter is not a function"
+    },
+    {
+      "name": "vestiLooks com null",
+      "status": "FALHA_REPRODUZIDA",
+      "message": "Cannot read properties of null (reading 'length')"
+    },
+    {
+      "name": "Cadastro após erro de quota",
+      "status": "FALHA_REPRODUZIDA_COM_QUOTA_SIMULADA",
+      "messages": [
+        "Armazenamento local cheio. Remova fotos grandes e tente novamente.",
+        "Peça adicionada ao seu armário!"
+      ],
+      "closed": true,
+      "reset": true,
+      "inMemoryItems": 1,
+      "persistedItems": 0
+    },
+    {
+      "name": "Duplicação de foto em looks",
+      "status": "COMPORTAMENTO_CONFIRMADO_COM_DADOS_SINTETICOS",
+      "syntheticPhotoCharacters": 100023,
+      "looks": 2,
+      "savedLooksCharacters": 200289
+    }
+  ]
+}

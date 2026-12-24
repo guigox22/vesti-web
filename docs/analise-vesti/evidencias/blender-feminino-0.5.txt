@@ -1,0 +1,5 @@
+{"shape_keys": [], "image_sizes": {"cotton.jpg": [2048, 2048], "denim.jpg": [2048, 2048], "diffuse": [2048, 2048], "leather.jpg": [2048, 2048], "normal": [2048, 2048], "orm": [2048, 2048], "Render Result": [0, 0], "scalp.jpg": [2048, 2048], "skin.jpg": [2048, 2048], "sole.jpg": [2048, 2048]}, "armatures": [{"name": "Vesti_Rig", "bones": 23, "metadata": {"description": "Avatar Vesti 01 feminino — adaptação do corpo de prova Vesti, com 23 ossos e peças modulares.", "height_m": 1.68, "source": "Adaptado do modelo Realistic Human — Mint (CC0 conforme README do protótipo Vesti). https://mint.gg/free-3d-models/realistic-human", "outfit": "Camiseta algodão cru; jeans azul lavado; botas caramelo. Objetos e materiais independentes."}}]}
+Blender 4.5.15 LTS (hash 5afeabba6097 built 2026-10-22 01:30:51)
+Read blend: "/Users/yannesmeneguelli/Documents/Codex/2026-12-21/bai/outputs/vesti-web/modelagem/vesti_avatar_01_feminino.blend"
+
+Blender quit
